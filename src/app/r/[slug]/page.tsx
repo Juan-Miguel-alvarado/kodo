@@ -4,22 +4,28 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { accessibleBrand } from "@/lib/color";
 import { parseTable } from "@/lib/format";
-import type { Category, Dish, Restaurant } from "@/lib/types";
+import type { Banner, Category, Dish, Restaurant } from "@/lib/types";
 import { Menu } from "@/components/menu/Menu";
 
 const load = cache(async (slug: string) => {
   const supabase = await createClient();
   const { data: restaurant } = await supabase
     .from("restaurants")
-    .select("id, slug, name, logo_url, primary_color, schedule, whatsapp, tables_count")
+    .select("id, slug, name, logo_url, primary_color, schedule, whatsapp, tables_count, description, address, announcement, accepting_orders")
     .eq("slug", slug)
     .maybeSingle<Restaurant>();
   if (!restaurant) return null;
-  const [{ data: categories }, { data: dishes }] = await Promise.all([
+  const [{ data: categories }, { data: dishes }, { data: banners }] = await Promise.all([
     supabase.from("categories").select("*").eq("restaurant_id", restaurant.id).order("position"),
     supabase.from("dishes").select("*").eq("restaurant_id", restaurant.id).order("position"),
+    supabase.from("banners").select("*").eq("restaurant_id", restaurant.id).eq("active", true).order("position"),
   ]);
-  return { restaurant, categories: (categories ?? []) as Category[], dishes: (dishes ?? []) as Dish[] };
+  return {
+    restaurant,
+    categories: (categories ?? []) as Category[],
+    dishes: (dishes ?? []) as Dish[],
+    banners: (banners ?? []) as Banner[],
+  };
 });
 
 export async function generateMetadata({ params }: PageProps<"/r/[slug]">): Promise<Metadata> {

@@ -1,20 +1,21 @@
-<p align="center"><img src="docs/brand/logo-mark.svg" width="96" alt="Logo de MenuQR"></p>
+<p align="center"><img src="docs/brand/logo-mark.svg" width="96" alt="Logo de Kodo"></p>
 
-# MenuQR
+# Kodo
 
 Menú digital con código QR para restaurantes pequeños en Colombia.
 
 - **El cliente** escanea el QR de su mesa, ve el menú por categorías, busca un plato, ve foto, descripción, precio en pesos y si está agotado, arma su pedido y lo envía con el número de mesa. También puede pedir por WhatsApp.
-- **El restaurante** entra a su panel, crea categorías y platos (con foto, precio, disponible/agotado y orden por arrastre), configura logo, color, horario y WhatsApp, descarga los QR de cada mesa (PNG o PDF para imprimir) y ve los pedidos llegar en tiempo real: nuevo → en preparación → entregado.
+- **El restaurante** entra a su panel, crea categorías y platos (con foto, precio, disponible/agotado y orden por arrastre), configura logo, color, horario, WhatsApp, anuncio y banners, descarga los QR de cada mesa (PNG o PDF para imprimir), ve métricas de ventas y ve los pedidos llegar en tiempo real, agrupados por mesa: nuevo → en preparación → entregado. Puede pausar los pedidos cuando quiera.
+- **Los meseros** toman pedidos para clientes sin celular desde una tablet, con un enlace secreto (sin la contraseña del dueño y sin ver el panel). El dueño puede cambiar o apagar el enlace.
 
-**En vivo:** https://menuqr-colombia.vercel.app
+**En vivo:** https://kodo-colombia.vercel.app
 
 ## Pruébalo
 
 | Qué | Dónde |
 | --- | --- |
-| Menú de ejemplo (mesa 5) | `https://menuqr-colombia.vercel.app/r/sabor-costeno?mesa=5` |
-| Panel del restaurante | `https://menuqr-colombia.vercel.app/entrar` |
+| Menú de ejemplo (mesa 5) | `https://kodo-colombia.vercel.app/r/sabor-costeno?mesa=5` |
+| Panel del restaurante | `https://kodo-colombia.vercel.app/entrar` |
 | Usuario demo | `demo@menuqr.app` |
 | Contraseña demo | `SaborCosteno2026` |
 
@@ -40,8 +41,8 @@ Hoja de QR para imprimir (4 por hoja):
 - Supabase: Auth, Postgres con RLS en todas las tablas, Storage (fotos) y Realtime (pedidos)
 - `qrcode` + `jspdf` en el navegador para los QR y el PDF
 - `@dnd-kit` para ordenar arrastrando (también con teclado)
-- `motion` para la entrada de los pedidos nuevos en el panel (respeta “reducir movimiento”).
-- `lucide-react` para los íconos, siempre junto a un texto.
+- shadcn/ui (Radix) para los componentes, `sonner` para avisos, `vaul` para cajones, `recharts` para las métricas y `motion` para la entrada de pedidos nuevos (respeta “reducir movimiento”)
+- `lucide-react` para los íconos, siempre junto a un texto
 - Deploy en Vercel (ver [DECISIONES.md](DECISIONES.md))
 
 ## Correrlo en tu PC
@@ -49,8 +50,8 @@ Hoja de QR para imprimir (4 por hoja):
 Necesitas Node 20 o más y un proyecto de Supabase.
 
 ```bash
-git clone https://github.com/Juan-Miguel-alvarado/menuqr.git
-cd menuqr
+git clone https://github.com/Juan-Miguel-alvarado/kodo.git
+cd kodo
 npm install
 cp .env.example .env.local   # y llena los valores
 npm run dev                  # http://localhost:3000
@@ -89,13 +90,14 @@ npm run build
 
 ## Seguridad
 
-- RLS en `restaurants`, `categories`, `dishes`, `orders` y `order_items`.
+- RLS en `restaurants`, `categories`, `dishes`, `banners`, `orders`, `order_items` y `waiter_links`.
 - El menú es de lectura pública; solo el dueño escribe.
 - Los clientes crean pedidos solo con la función `place_order()`, que valida mesa, disponibilidad y toma los precios de la base de datos.
+- Los meseros solo usan funciones que validan su código secreto: ver mesas abiertas, pedir y marcar entregado.
 - Fotos en el bucket `media`, una carpeta por restaurante; solo el dueño puede subir o borrar.
 
 ## Accesibilidad
 
-Probado con axe-core en todas las pantallas a 360 px y 1280 px sin violaciones: texto base de 18 px, una sola tipografía (Atkinson Hyperlegible Next), botones de mínimo 48 px y siempre con texto, contraste AA (el color de marca se oscurece solo si hace falta), formularios con etiquetas y mensajes en español de Colombia.
+Una sola tipografía (Atkinson Hyperlegible Next), texto más grande en el menú del cliente, botones siempre con texto, contraste AA (el color de marca se oscurece solo si hace falta), formularios con etiquetas y mensajes en español de Colombia.
 
 Fotos del demo: [Unsplash](https://unsplash.com) (licencia Unsplash).

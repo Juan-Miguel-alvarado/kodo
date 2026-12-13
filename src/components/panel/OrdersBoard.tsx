@@ -1,27 +1,44 @@
 "use client";
 
 import { useReducedMotionSafe } from "@/lib/reduced-motion";
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { motion } from "motion/react";
-import { STATUS_LABEL, formatCOP } from "@/lib/format";
+import { formatCOP } from "@/lib/format";
 import { clock, timeAgo } from "@/lib/time";
 import type { Order, OrderStatus } from "@/lib/types";
+import { AlertCircle, Bell, BellOff, NotebookPen, Check, ChefHat, Clock, Inbox, MessageSquareText, UtensilsCrossed } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { PageHeader } from "@/components/panel/PanelNav";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Toggle } from "@/components/ui/toggle";
 
-type Props = { restaurantId: string; slug: string; initialOrders: Order[] };
+type Props = {
+  restaurantId: string;
+  slug: string;
+  initialOrders: Order[];
+};
 
 const NEXT: Record<OrderStatus, { status: OrderStatus; label: string } | null> = {
   nuevo: { status: "en_preparacion", label: "Empezar a preparar" },
-  en_preparacion: { status: "entregado", label: "Marcar como entregado" },
+  en_preparacion: { status: "entregado", label: "Listo, entregado" },
   entregado: null,
 };
 
-const COLUMNS: { status: OrderStatus; empty: string }[] = [
-  { status: "nuevo", empty: "No hay pedidos nuevos." },
-  { status: "en_preparacion", empty: "Nada en preparación." },
-  { status: "entregado", empty: "Todavía no has entregado pedidos hoy." },
+const TABS: { status: OrderStatus; label: string; icon: typeof Inbox; empty: string }[] = [
+  { status: "nuevo", label: "Nuevos", icon: Inbox, empty: "No hay pedidos nuevos. Te avisamos cuando llegue uno." },
+  { status: "en_preparacion", label: "Preparando", icon: ChefHat, empty: "No estás preparando nada ahora." },
+  { status: "entregado", label: "Entregados", icon: Check, empty: "Todavía no has entregado pedidos hoy." },
 ];
+
+/** Minutos que un pedido nuevo puede esperar antes de marcarse como "lleva rato". */
+const LATE_MIN = 10;
 
 function beep() {
   try {
@@ -48,13 +65,14 @@ export function OrdersBoard({ restaurantId, slug, initialOrders }: Props) {
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const [now, setNow] = useState(() => Date.now());
   const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<OrderStatus>("nuevo");
   const soundRef = useRef(sound);
   useEffect(() => {
     soundRef.current = sound;
   }, [sound]);
 
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    const timer = setInterval(() => setNow(Date.now()), 15_000);
     return () => clearInterval(timer);
   }, []);
 
@@ -64,7 +82,7 @@ export function OrdersBoard({ restaurantId, slug, initialOrders }: Props) {
     async function loadOne(id: string) {
       const { data } = await supabase
         .from("orders")
-        .select("*, order_items(id, name, unit_price, quantity)")
+        .select("*, order_items(id, name, unit_price, quantity, dishes(image_url))")
         .eq("id", id)
         .single();
       return data as Order | null;
@@ -103,127 +121,241 @@ export function OrdersBoard({ restaurantId, slug, initialOrders }: Props) {
 
   const newCount = orders.filter((o) => o.status === "nuevo").length;
   useEffect(() => {
-    document.title = newCount ? `(${newCount}) Pedidos · MenuQR` : "Pedidos · MenuQR";
+    document.title = newCount ? `(${newCount}) Pedidos · Kodo` : "Pedidos · Kodo";
   }, [newCount]);
 
-  async function advance(order: Order) {
-    const next = NEXT[order.status];
+  async function advance(group: Order[]) {
+    const next = NEXT[group[0].status];
     if (!next) return;
     setError(null);
+    const ids = new Set(group.map((o) => o.id));
     const previous = orders;
-    setOrders(orders.map((o) => (o.id === order.id ? { ...o, status: next.status } : o)));
-    setFresh((prev) => {
-      const s = new Set(prev);
-      s.delete(order.id);
-      return s;
-    });
-    const { error: dbError } = await createClient().from("orders").update({ status: next.status }).eq("id", order.id);
+    setOrders(orders.map((o) => (ids.has(o.id) ? { ...o, status: next.status } : o)));
+    setFresh((prev) => new Set([...prev].filter((id) => !ids.has(id))));
+    const { error: dbError } = await createClient().from("orders").update({ status: next.status }).in("id", [...ids]);
     if (dbError) {
       setOrders(previous);
       setError("No se pudo cambiar el estado. Revisa tu conexión.");
     }
   }
 
+  const soundToggle = (
+    <Toggle
+      variant="outline"
+      pressed={sound}
+      onPressedChange={(on) => {
+        setSound(on);
+        if (on) beep();
+      }}
+    >
+      {sound ? <Bell aria-hidden="true" /> : <BellOff aria-hidden="true" />}
+      {sound ? "Sonido activado" : "Activar sonido"}
+    </Toggle>
+  );
+
   return (
     <div>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold">Pedidos de hoy</h1>
-          <p className="mt-1 flex items-center gap-2 text-lg" role="status">
-            <span
-              aria-hidden="true"
-              className={`inline-block size-3 rounded-full ${live === "en-vivo" ? "bg-ok" : live === "conectando" ? "bg-warn" : "bg-danger"}`}
-            />
-            {live === "en-vivo"
-              ? "En vivo: los pedidos nuevos aparecen solos."
-              : live === "conectando"
-                ? "Conectando…"
-                : "Sin conexión. Recarga la página."}
-          </p>
+      <PageHeader title="Pedidos de hoy">
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline">
+            <Link href="/panel/meseros"><NotebookPen aria-hidden="true" /> Meseros</Link>
+          </Button>
+          {soundToggle}
         </div>
-        <button className={sound ? "btn-dark" : "btn-outline"} onClick={() => {
-          setSound(!sound);
-          if (!sound) beep();
-        }} aria-pressed={sound}>
-          {sound ? "Sonido activado" : "Activar sonido de aviso"}
-        </button>
-      </div>
+      </PageHeader>
 
-      {error ? <p role="alert" className="mt-4 rounded-xl border-2 border-danger bg-red-50 p-4 text-lg text-danger">{error}</p> : null}
+      <p className="-mt-6 mb-8 flex items-center gap-2 text-sm text-muted-foreground" role="status">
+        <span className="relative flex size-2" aria-hidden="true">
+          {live === "en-vivo" ? <span className="absolute inline-flex size-full animate-ping rounded-full bg-foreground opacity-40" /> : null}
+          <span className={cn("relative inline-flex size-2 rounded-full", live === "sin-conexion" ? "bg-destructive" : live === "en-vivo" ? "bg-foreground" : "bg-muted-foreground")} />
+        </span>
+        {live === "en-vivo" ? "En vivo: los pedidos nuevos aparecen solos." : live === "conectando" ? "Conectando…" : "Sin conexión. Recarga la página."}
+      </p>
+
+      {error ? (
+        <Alert variant="destructive" className="mb-6">
+          <AlertCircle />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
 
       {orders.length === 0 ? (
-        <div className="card mt-8 p-6">
-          <p className="text-xl font-bold">Aún no hay pedidos.</p>
-          <p className="mt-2 text-lg text-muted">
-            Cuando un cliente envíe un pedido desde el menú, aparecerá aquí al instante. Puedes probar abriendo{" "}
-            <Link href={`/r/${slug}?mesa=1`} target="_blank" className="font-bold text-ink underline">tu menú como si fueras la mesa 1</Link>.
+        <div className="mb-8 rounded-xl border border-dashed p-10 text-center">
+          <Inbox className="mx-auto size-8 text-muted-foreground" aria-hidden="true" />
+          <p className="mt-3 font-medium">Aún no hay pedidos</p>
+          <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
+            Aparecerán aquí al instante. Puedes probar abriendo{" "}
+            <Link href={`/r/${slug}?mesa=1`} target="_blank" className="font-medium text-foreground underline underline-offset-4">tu menú como la mesa 1</Link>.
           </p>
         </div>
       ) : null}
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-3 lg:gap-5">
-        {COLUMNS.map((col) => {
-          const list = orders.filter((o) => o.status === col.status);
-          const shown = col.status === "entregado" ? list.slice(0, 20) : [...list].reverse();
+      <Tabs value={tab} onValueChange={(v) => setTab(v as OrderStatus)}>
+        <TabsList className="h-auto w-full justify-start gap-1 p-1 sm:w-auto">
+          {TABS.map(({ status, label, icon: Icon }) => {
+            const n = orders.filter((o) => o.status === status).length;
+            return (
+              <TabsTrigger key={status} value={status} className="h-10 flex-1 gap-2 px-4 sm:flex-none">
+                <Icon aria-hidden="true" />
+                {label}
+                <span
+                  className={cn(
+                    "rounded-full px-2 text-xs tabular-nums",
+                    status === "nuevo" && n > 0 ? "bg-primary text-primary-foreground" : "bg-muted-foreground/15",
+                  )}
+                >
+                  {n}
+                </span>
+              </TabsTrigger>
+            );
+          })}
+        </TabsList>
+
+        {TABS.map((t) => {
+          const list = orders.filter((o) => o.status === t.status);
+          const groups = groupByTable(list, t.status);
           return (
-            <section key={col.status} aria-labelledby={`col-${col.status}`}>
-              <h2 id={`col-${col.status}`} className="mb-3 flex items-center gap-3 text-2xl font-bold">
-                {STATUS_LABEL[col.status]}
-                <span className="rounded-full bg-ink px-3 py-0.5 text-base text-white">{list.length}</span>
-              </h2>
-              {shown.length === 0 ? <p className="text-lg text-muted">{col.empty}</p> : null}
-              <ul className="space-y-4">
-                {shown.map((order) => {
-                  const next = NEXT[order.status];
-                  const isFresh = fresh.has(order.id);
-                  return (
-                    <li key={order.id}>
-                      <MaybeAnimate on={isFresh}>
-                      <div
-                      className={`card p-5 shadow-[0_10px_30px_-18px_rgba(22,18,14,0.35)] ${isFresh ? "border-brand ring-4 ring-brand/30" : ""} ${order.status === "entregado" ? "bg-paper" : ""}`}
-                    >
-                      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                        <p className="text-2xl font-bold whitespace-nowrap">Mesa {order.table_number}</p>
-                        <p className="text-base text-muted">
-                          {clock(order.created_at)} · {timeAgo(order.created_at, now)}
-                        </p>
-                      </div>
-                      {isFresh ? <p className="mt-1 text-base font-bold text-brand">¡Acaba de llegar!</p> : null}
-                      <ul className="mt-3 space-y-1 text-lg">
-                        {(order.order_items ?? []).map((item) => (
-                          <li key={item.id} className="flex justify-between gap-3">
-                            <span>
-                              <strong>{item.quantity} ×</strong> {item.name}
-                            </span>
-                            <span className="shrink-0 text-muted">{formatCOP(item.unit_price * item.quantity)}</span>
-                          </li>
-                        ))}
-                      </ul>
-                      {order.note ? (
-                        <p className="mt-3 rounded-lg bg-paper p-3 text-lg">
-                          <strong>Nota:</strong> {order.note}
-                        </p>
-                      ) : null}
-                      <p className="mt-3 flex justify-between border-t border-line pt-3 text-lg font-bold">
-                        <span>Total</span>
-                        <span>{formatCOP(order.total)}</span>
-                      </p>
-                      {next ? (
-                        <button className={`${order.status === "nuevo" ? "btn-primary" : "btn-dark"} mt-4 w-full`} onClick={() => advance(order)}>
-                          {next.label}
-                        </button>
-                      ) : null}
-                      </div>
+            <TabsContent key={t.status} value={t.status} className="mt-6">
+              {groups.length === 0 ? (
+                <p className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">{t.empty}</p>
+              ) : (
+                <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  {groups.map((group) => (
+                    <li key={group[0].id}>
+                      <MaybeAnimate on={group.some((o) => fresh.has(o.id))}>
+                        <TableCard orders={group} now={now} fresh={fresh} onAdvance={() => advance(group)} />
                       </MaybeAnimate>
                     </li>
-                  );
-                })}
-              </ul>
-            </section>
+                  ))}
+                </ul>
+              )}
+            </TabsContent>
           );
         })}
-      </div>
+      </Tabs>
     </div>
+  );
+}
+
+/**
+ * Junta los pedidos activos de una misma mesa en un grupo (del más viejo al más nuevo).
+ * Los grupos que más esperan van primero. Los entregados no se juntan: pueden ser otros clientes.
+ */
+function groupByTable(list: Order[], status: OrderStatus): Order[][] {
+  if (status === "entregado") return list.slice(0, 30).map((o) => [o]);
+  const byTable = new Map<number, Order[]>();
+  for (const o of [...list].sort((a, b) => a.created_at.localeCompare(b.created_at))) {
+    byTable.set(o.table_number, [...(byTable.get(o.table_number) ?? []), o]);
+  }
+  return [...byTable.values()].sort((a, b) => a[0].created_at.localeCompare(b[0].created_at));
+}
+
+/** "3 min", "1 h 5 min". */
+function waitText(minutes: number) {
+  if (minutes < 1) return "Ahora";
+  if (minutes < 60) return `${minutes} min`;
+  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
+
+function ItemRow({ item }: { item: NonNullable<Order["order_items"]>[number] }) {
+  return (
+    <li className="flex items-center gap-3 py-1.5">
+      <span className="flex h-7 min-w-7 shrink-0 items-center justify-center rounded-md border px-1 text-sm font-semibold tabular-nums">
+        {item.quantity}
+      </span>
+      {item.dishes?.image_url ? (
+        <Image src={item.dishes.image_url} alt="" width={32} height={32} className="size-8 shrink-0 rounded object-cover" />
+      ) : (
+        <span className="flex size-8 shrink-0 items-center justify-center rounded bg-muted text-muted-foreground">
+          <UtensilsCrossed className="size-3.5" aria-hidden="true" />
+        </span>
+      )}
+      <span className="min-w-0 flex-1 text-base leading-snug">{item.name}</span>
+    </li>
+  );
+}
+
+function TableCard({ orders, now, fresh, onAdvance }: { orders: Order[]; now: number; fresh: Set<string>; onAdvance: () => void }) {
+  const first = orders[0];
+  const status = first.status;
+  const next = NEXT[status];
+  const minutes = Math.max(0, Math.floor((now - new Date(first.created_at).getTime()) / 60000));
+  const active = status !== "entregado";
+  const late = active && minutes >= LATE_MIN;
+  const total = orders.reduce((n, o) => n + o.total, 0);
+  const many = orders.length > 1;
+  const anyFresh = orders.some((o) => fresh.has(o.id));
+
+  return (
+    <Card className={cn("gap-0 py-0", anyFresh && "ring-2 ring-foreground", late && "border-destructive/60", !active && "opacity-75")}>
+      {/* Mesa a la izquierda; espera grande a la derecha */}
+      <div className="flex items-start justify-between gap-3 px-4 pt-4 pb-3">
+        <div className="min-w-0">
+          <p className="flex items-center gap-2 text-base font-semibold">
+            Mesa {first.table_number}
+            {anyFresh ? <Badge className="h-5 px-1.5 text-[11px]">Nuevo</Badge> : null}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Pidió {clock(first.created_at)}
+            {many ? ` · ${orders.length} pedidos` : ""}
+          </p>
+        </div>
+        {active ? (
+          <div className={cn("text-right", late ? "text-destructive" : "")}>
+            <p className="flex items-center justify-end gap-1 text-2xl leading-none font-semibold whitespace-nowrap tabular-nums">
+              <Clock className="size-4" aria-hidden="true" />
+              {waitText(minutes)}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">{late ? "esperando, ¡apúrate!" : "esperando"}</p>
+          </div>
+        ) : (
+          <p className="text-xs text-muted-foreground">{timeAgo(first.created_at, now)}</p>
+        )}
+      </div>
+
+      {/* Platos, separados por pedido si la mesa pidió varias veces */}
+      <div className="border-t px-4 py-2">
+        {orders.map((order, i) => (
+          <section key={order.id} aria-label={many ? `Pedido ${i + 1} de la mesa ${order.table_number}` : undefined} className={i > 0 ? "mt-2 border-t border-dashed pt-2" : ""}>
+            {many ? (
+              <p className="flex items-center justify-between pb-0.5 text-xs text-muted-foreground">
+                <span className="font-medium text-foreground">
+                  Pedido {i + 1}
+                  {fresh.has(order.id) ? " · nuevo" : ""}
+                </span>
+                <span className="tabular-nums">{clock(order.created_at)} · {timeAgo(order.created_at, now)}</span>
+              </p>
+            ) : null}
+            <ul>
+              {(order.order_items ?? []).map((item) => (
+                <ItemRow key={item.id} item={item} />
+              ))}
+            </ul>
+            {order.note ? (
+              <p className="mt-1 mb-1 flex gap-2 rounded-md bg-muted px-2.5 py-2 text-sm">
+                <MessageSquareText className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                <span>{order.note}</span>
+              </p>
+            ) : null}
+          </section>
+        ))}
+      </div>
+
+      {/* Total y acción en una línea */}
+      <div className="mt-auto flex flex-wrap items-center gap-3 border-t px-4 py-3">
+        <p className="text-sm">
+          <span className="text-muted-foreground">Total </span>
+          <span className="font-semibold tabular-nums">{formatCOP(total)}</span>
+        </p>
+        {next ? (
+          <Button variant={status === "nuevo" ? "default" : "outline"} className="ml-auto" onClick={onAdvance}>
+            {status === "nuevo" ? <ChefHat aria-hidden="true" /> : <Check aria-hidden="true" />}
+            {next.label}
+            {many ? ` (${orders.length})` : ""}
+          </Button>
+        ) : null}
+      </div>
+    </Card>
   );
 }
 

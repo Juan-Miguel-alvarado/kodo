@@ -5,18 +5,24 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { formatCOP, normalize } from "@/lib/format";
 import { orderTotal } from "@/lib/whatsapp";
-import type { CartLine, Category, Dish, Restaurant } from "@/lib/types";
+import type { Banner, CartLine, Category, Dish, Restaurant } from "@/lib/types";
 import { OrderSheet } from "./OrderSheet";
 import { LogoMark } from "@/components/brand/Logo";
+import { CheckCircle2, Clock, MapPin, Megaphone, Minus, Plus, Search, ShoppingBag } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 type Props = {
   restaurant: Restaurant;
   categories: Category[];
   dishes: Dish[];
+  banners: Banner[];
   initialTable: number | null;
 };
 
-export function Menu({ restaurant, categories, dishes, initialTable }: Props) {
+export function Menu({ restaurant, categories, dishes, banners, initialTable }: Props) {
+  const canOrder = restaurant.accepting_orders;
   const storageKey = `menuqr:cart:${restaurant.slug}`;
   const [query, setQuery] = useState("");
   const [cart, setCart] = useState<CartLine[]>([]);
@@ -66,81 +72,116 @@ export function Menu({ restaurant, categories, dishes, initialTable }: Props) {
     });
   }
 
+  const brandBtn = "bg-brand text-white hover:bg-brand/90";
+
   if (sent) {
     return (
-      <main className="menu-cliente mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-6 px-6 py-12">
-        <p className="text-lg font-bold text-ok">Pedido enviado</p>
-        <h1 className="text-4xl font-bold leading-tight">¡Listo! La cocina ya recibió tu pedido.</h1>
-        <p className="text-xl">
-          {sent.table ? <>Te lo llevamos a la <strong>mesa {sent.table}</strong>. </> : null}
-          Total a pagar: <strong>{formatCOP(sent.total)}</strong>.
+      <main className="menu-cliente mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 px-6 py-12">
+        <CheckCircle2 className="size-10" aria-hidden="true" />
+        <h1 className="text-3xl font-semibold tracking-tight">La cocina ya recibió tu pedido</h1>
+        <p className="text-muted-foreground">
+          {sent.table ? <>Te lo llevamos a la <strong className="text-foreground">mesa {sent.table}</strong>. </> : null}
+          Total a pagar: <strong className="text-foreground">{formatCOP(sent.total)}</strong>.
         </p>
-        <p className="text-lg text-muted">Si necesitas algo más, puedes hacer otro pedido o llamar al mesero.</p>
-        <button className="btn-primary self-start" onClick={() => setSent(null)}>
+        <p className="text-sm text-muted-foreground">Si necesitas algo más, puedes hacer otro pedido o llamar al mesero.</p>
+        <Button size="lg" className={`self-start ${brandBtn}`} onClick={() => setSent(null)}>
           Volver al menú
-        </button>
+        </Button>
       </main>
     );
   }
 
   return (
-    <>
-      <header className="menu-cliente relative overflow-hidden bg-brand text-white">
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 opacity-20 [background-image:radial-gradient(circle_at_1px_1px,white_1.5px,transparent_0)] [background-size:22px_22px] [mask-image:linear-gradient(to_left,white,transparent_70%)]"
-        />
-        <div className="relative mx-auto max-w-2xl px-5 pt-8 pb-7">
-          <div className="reveal">
-            <div className="flex items-center gap-4">
-              {restaurant.logo_url ? (
-                <Image
-                  src={restaurant.logo_url}
-                  alt={`Logo de ${restaurant.name}`}
-                  width={72}
-                  height={72}
-                  className="size-18 shrink-0 rounded-2xl bg-white object-cover ring-4 ring-white/30"
-                  priority
-                />
-              ) : null}
-              <div className="min-w-0">
-                <h1 className="text-[2.1rem] leading-tight font-extrabold tracking-tight">{restaurant.name}</h1>
-                {restaurant.schedule ? <p className="mt-1 text-base text-white/90">{restaurant.schedule}</p> : null}
-              </div>
-            </div>
-            {initialTable ? (
-              <p className="mt-5 inline-flex items-center gap-2 rounded-full bg-white px-4 py-1.5 text-base font-extrabold text-noche">
-                <span className="size-2.5 rounded-full bg-brand" aria-hidden="true" />
-                Estás en la mesa {initialTable}
-              </p>
-            ) : null}
+    <div className="menu-cliente">
+      {restaurant.announcement ? (
+        <p className="flex items-center justify-center gap-2 bg-primary px-4 py-2 text-center text-sm text-primary-foreground">
+          <Megaphone className="size-4 shrink-0" aria-hidden="true" />
+          {restaurant.announcement}
+        </p>
+      ) : null}
+      <header className="mx-auto max-w-2xl px-5 pt-10 pb-6">
+        <div className="flex items-center gap-4">
+          {restaurant.logo_url ? (
+            <Image
+              src={restaurant.logo_url}
+              alt={`Logo de ${restaurant.name}`}
+              width={64}
+              height={64}
+              className="size-16 shrink-0 rounded-xl border object-cover"
+              priority
+            />
+          ) : null}
+          <div className="min-w-0">
+            <h1 className="text-3xl leading-tight font-semibold tracking-tight">{restaurant.name}</h1>
+            {restaurant.description ? <p className="mt-1 text-base text-muted-foreground">{restaurant.description}</p> : null}
           </div>
+        </div>
+        <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+          {restaurant.schedule ? (
+            <li className="flex items-center gap-1.5"><Clock className="size-4" aria-hidden="true" />{restaurant.schedule}</li>
+          ) : null}
+          {restaurant.address ? (
+            <li className="flex items-center gap-1.5"><MapPin className="size-4" aria-hidden="true" />{restaurant.address}</li>
+          ) : null}
+        </ul>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {initialTable ? (
+            <Badge variant="outline" className="gap-1.5 px-3 py-1 text-sm">
+              <span className="size-1.5 rounded-full bg-brand" aria-hidden="true" />
+              Mesa {initialTable}
+            </Badge>
+          ) : null}
+          {!canOrder ? (
+            <Badge variant="secondary" className="px-3 py-1 text-sm">Ahora no estamos recibiendo pedidos</Badge>
+          ) : null}
         </div>
       </header>
 
-      <div role="search" className="sticky top-0 z-10 border-b border-line bg-paper/95 backdrop-blur">
-        <div className="mx-auto max-w-2xl px-5 pt-4 pb-3">
-          <label htmlFor="buscar" className="label">
-            Buscar un plato
-          </label>
-          <input
-            id="buscar"
-            type="search"
-            className="field"
-            placeholder="Ej: arepa, jugo, pescado"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            autoComplete="off"
-            enterKeyHint="search"
-          />
+      {banners.length ? (
+        <section aria-label="Promociones" className="mx-auto max-w-2xl pb-6">
+          <ul className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 [scrollbar-width:none]">
+            {banners.map((b, i) => (
+              <li key={b.id} className={`relative aspect-[2/1] shrink-0 snap-center overflow-hidden rounded-xl bg-muted ${banners.length > 1 ? "w-[85%]" : "w-full"}`}>
+                <Image src={b.image_url} alt="" fill sizes="(max-width: 672px) 85vw, 570px" className="object-cover" priority={i === 0} />
+                {b.title || b.subtitle ? (
+                  <>
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" aria-hidden="true" />
+                    <div className="absolute inset-x-4 bottom-3 text-white">
+                      {b.title ? <p className="text-lg font-semibold leading-tight">{b.title}</p> : null}
+                      {b.subtitle ? <p className="text-sm text-white/85">{b.subtitle}</p> : null}
+                    </div>
+                  </>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      <div role="search" className="sticky top-0 z-10 border-b bg-background/90 backdrop-blur">
+        <div className="mx-auto max-w-2xl px-5 py-3">
+          <label htmlFor="buscar" className="sr-only">Buscar un plato</label>
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <Input
+              id="buscar"
+              type="search"
+              className="h-11 pl-9 text-base"
+              placeholder="Buscar un plato"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              autoComplete="off"
+              enterKeyHint="search"
+            />
+          </div>
           {!q && categories.length > 1 ? (
-            <nav aria-label="Categorías del menú" className="-mx-5 mt-3 overflow-x-auto px-5">
-              <ul className="flex gap-2 pb-1">
+            <nav aria-label="Categorías del menú" className="-mx-5 mt-3 overflow-x-auto px-5 [scrollbar-width:none]">
+              <ul className="flex gap-2">
                 {categories.map((c) => (
                   <li key={c.id} className="shrink-0">
                     <a
                       href={`#cat-${c.id}`}
-                      className="inline-flex min-h-12 items-center rounded-full border-2 border-noche/80 bg-surface px-5 text-base font-bold whitespace-nowrap transition-colors hover:bg-noche hover:text-white"
+                      className="inline-flex h-10 items-center rounded-full border px-4 text-sm font-medium whitespace-nowrap transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
                     >
                       {c.name}
                     </a>
@@ -154,121 +195,115 @@ export function Menu({ restaurant, categories, dishes, initialTable }: Props) {
 
       <main className="mx-auto max-w-2xl px-5 pt-6 pb-40">
         {q ? (
-          <p className="mb-4 text-base text-muted" role="status">
+          <p className="mb-4 text-sm text-muted-foreground" role="status">
             {visible.length === 0
               ? `No encontramos platos con “${query}”.`
               : `${visible.length} ${visible.length === 1 ? "plato encontrado" : "platos encontrados"}`}
           </p>
         ) : null}
 
-        {dishes.length === 0 ? (
-          <p className="text-lg text-muted">Este restaurante todavía no ha publicado su menú.</p>
-        ) : null}
+        {dishes.length === 0 ? <p className="text-muted-foreground">Este restaurante todavía no ha publicado su menú.</p> : null}
 
         {groups.map(({ category, items }) => (
-          <section key={category.id} id={`cat-${category.id}`} className="scroll-mt-48 pb-8" aria-labelledby={`h-${category.id}`}>
-            <h2 id={`h-${category.id}`} className="mb-4 flex items-center gap-3 text-2xl font-extrabold tracking-tight">
-              <span className="h-7 w-1.5 rounded-full bg-brand" aria-hidden="true" />
+          <section key={category.id} id={`cat-${category.id}`} className="scroll-mt-40 pb-6" aria-labelledby={`h-${category.id}`}>
+            <h2 id={`h-${category.id}`} className="py-3 text-sm font-medium tracking-wide text-muted-foreground uppercase">
               {category.name}
             </h2>
-            <ul className="space-y-4">
-              {items.map((dish, i) => {
+            <ul className="divide-y border-y">
+              {items.map((dish) => {
                 const qty = cart.find((l) => l.dishId === dish.id)?.quantity ?? 0;
                 return (
-                  <li key={dish.id}>
-                    <div className="reveal" style={{ "--d": `${Math.min(i, 4) * 0.05}s` } as React.CSSProperties}>
-                    <div className="card overflow-hidden shadow-[0_10px_30px_-18px_rgba(22,18,14,0.35)]">
+                  <li key={dish.id} className="flex gap-4 py-5">
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-lg leading-snug font-medium">{dish.name}</h3>
+                      {dish.description ? <p className="mt-1 text-base leading-snug text-muted-foreground">{dish.description}</p> : null}
+                      <p className="mt-2 font-semibold tabular-nums">{formatCOP(dish.price)}</p>
+                      <div className="mt-3">
+                        {!dish.available ? (
+                          <Badge variant="secondary" className="text-sm">Agotado por hoy</Badge>
+                        ) : !canOrder ? null : qty === 0 ? (
+                          <Button className={brandBtn} onClick={() => change(dish, 1)}>
+                            <Plus aria-hidden="true" />
+                            Agregar al pedido
+                          </Button>
+                        ) : (
+                          <div className="inline-flex items-center gap-1 rounded-md border p-1" role="group" aria-label={`Cantidad de ${dish.name}`}>
+                            <Button variant="ghost" size="sm" onClick={() => change(dish, -1)}>
+                              <Minus aria-hidden="true" />
+                              Quitar uno
+                            </Button>
+                            <span className="min-w-8 text-center font-semibold tabular-nums" aria-live="polite">
+                              {qty}
+                              <span className="sr-only">{qty === 1 ? " plato" : " platos"}</span>
+                            </span>
+                            <Button variant="ghost" size="sm" onClick={() => change(dish, 1)}>
+                              <Plus aria-hidden="true" />
+                              Agregar otro
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
                     {dish.image_url ? (
-                      <div className="relative aspect-[16/9] bg-line/50">
+                      <div className="relative size-24 shrink-0 overflow-hidden rounded-lg bg-muted sm:size-28">
                         <Image
                           src={dish.image_url}
                           alt={dish.name}
                           fill
-                          sizes="(max-width: 672px) 100vw, 672px"
+                          sizes="112px"
                           className={`object-cover ${dish.available ? "" : "grayscale"}`}
                           loading="lazy"
                         />
                       </div>
                     ) : null}
-                    <div className="p-5">
-                      <div className="flex items-start justify-between gap-4">
-                        <h3 className="text-xl leading-snug font-extrabold">{dish.name}</h3>
-                        <p className="shrink-0 rounded-lg bg-paper px-2.5 py-0.5 text-xl font-extrabold">{formatCOP(dish.price)}</p>
-                      </div>
-                      {dish.description ? <p className="mt-1 text-lg text-muted">{dish.description}</p> : null}
-                      <div className="mt-4">
-                        {!dish.available ? (
-                          <p className="inline-block rounded-lg bg-line px-3 py-2 text-base font-bold text-ink">
-                            Agotado por hoy
-                          </p>
-                        ) : qty === 0 ? (
-                          <button className="btn-primary w-full sm:w-auto" onClick={() => change(dish, 1)}>
-                            Agregar al pedido
-                          </button>
-                        ) : (
-                          <div className="flex items-center gap-3" role="group" aria-label={`Cantidad de ${dish.name}`}>
-                            <button className="btn-outline" onClick={() => change(dish, -1)}>
-                              Quitar uno
-                            </button>
-                            <span className="min-w-16 text-center text-xl font-bold" aria-live="polite">
-                              {qty} {qty === 1 ? "plato" : "platos"}
-                            </span>
-                            <button className="btn-primary" onClick={() => change(dish, 1)}>
-                              Agregar otro
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                    </div>
-                    </div>
                   </li>
                 );
               })}
             </ul>
           </section>
         ))}
-        <footer className="mt-6 flex items-center justify-center gap-2 border-t border-line pt-8 text-base text-muted">
-          <LogoMark className="size-7" />
-          Menú digital hecho con <Link href="/" className="font-bold text-noche underline">MenuQR</Link>
+        <footer className="mt-10 flex items-center justify-center gap-1.5 text-sm text-muted-foreground">
+          <LogoMark className="size-4" />
+          Hecho con <Link href="/" className="font-medium text-foreground underline underline-offset-4">kodo</Link>
         </footer>
       </main>
 
-      {count > 0 ? (
+      {count > 0 && canOrder ? (
         <div className="fixed inset-x-0 bottom-0 z-20 p-3" style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}>
           <div className="mx-auto max-w-2xl">
-            <button
-              className="btn min-h-16 w-full justify-between rounded-2xl bg-noche px-5 text-lg text-white shadow-2xl ring-1 ring-white/10 hover:bg-black"
+            <Button
+              size="lg"
+              className="h-14 w-full justify-between rounded-xl px-5 text-base shadow-lg"
               onClick={() => setOpen(true)}
             >
               <span className="flex items-center gap-3">
-                <span className="flex size-9 items-center justify-center rounded-full bg-brand text-base font-extrabold">{count}</span>
+                <ShoppingBag aria-hidden="true" />
                 Ver mi pedido
+                <span className="rounded-full bg-primary-foreground px-2 text-sm font-semibold text-primary tabular-nums">{count}</span>
               </span>
-              <span className="font-extrabold">{formatCOP(total)}</span>
-            </button>
+              <span className="font-semibold tabular-nums">{formatCOP(total)}</span>
+            </Button>
           </div>
         </div>
       ) : null}
 
-      {open ? (
-        <OrderSheet
-          restaurant={restaurant}
-          cart={cart}
-          initialTable={initialTable}
-          onClose={() => setOpen(false)}
-          onChange={(dishId, delta) => {
-            const dish = dishes.find((d) => d.id === dishId);
-            if (dish) change(dish, delta);
-          }}
-          onSent={(table, sentTotal) => {
-            setCart([]);
-            setOpen(false);
-            setSent({ table, total: sentTotal });
-            window.scrollTo(0, 0);
-          }}
-        />
-      ) : null}
-    </>
+      <OrderSheet
+        open={open}
+        restaurant={restaurant}
+        cart={cart}
+        initialTable={initialTable}
+        onClose={() => setOpen(false)}
+        onChange={(dishId, delta) => {
+          const dish = dishes.find((d) => d.id === dishId);
+          if (dish) change(dish, delta);
+        }}
+        onSent={(table, sentTotal) => {
+          setCart([]);
+          setOpen(false);
+          setSent({ table, total: sentTotal });
+          window.scrollTo(0, 0);
+        }}
+      />
+    </div>
   );
 }

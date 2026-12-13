@@ -1,4 +1,4 @@
--- MenuQR: esquema base con RLS en todas las tablas.
+-- Kodo: esquema base con RLS en todas las tablas.
 
 create extension if not exists pgcrypto;
 

@@ -2,7 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Download, ExternalLink, FileDown, Loader2 } from "lucide-react";
 import { qrDataUrl, tableCardPng, tablesPdf, tableUrl } from "@/lib/qr";
+import { PageHeader } from "@/components/panel/PanelNav";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardFooter } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 
 type Props = { name: string; slug: string; tablesCount: number; brand: string };
 
@@ -47,44 +52,51 @@ export function QrSheet({ name, slug, tablesCount, brand }: Props) {
 
   return (
     <div>
-      <h1 className="text-3xl font-bold">Códigos QR de tus mesas</h1>
-      <p className="mt-1 max-w-2xl text-lg text-muted">
-        Cada mesa tiene su propio código. Cuando un cliente lo escanea, el pedido te llega con el número de mesa.
+      <PageHeader
+        title="Códigos QR"
+        description="Cada mesa tiene su código. Cuando un cliente lo escanea, el pedido te llega con el número de mesa."
+      >
+        <Button onClick={pdf} disabled={!origin || busy === "pdf"}>
+          {busy === "pdf" ? <Loader2 className="animate-spin" aria-hidden="true" /> : <FileDown aria-hidden="true" />}
+          {busy === "pdf" ? "Preparando PDF…" : `Descargar PDF (${tables.length})`}
+        </Button>
+      </PageHeader>
+
+      <p className="-mt-4 mb-6 text-sm text-muted-foreground">
+        4 códigos por hoja, listos para recortar. ¿Más o menos mesas? Cámbialo en{" "}
+        <Link href="/panel/restaurante" className="font-medium text-foreground underline underline-offset-4">Mi restaurante</Link>.
       </p>
 
-      <div className="card mt-6 flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="text-xl font-bold">Imprimir todos ({tables.length} códigos)</p>
-          <p className="text-base text-muted">Un PDF tamaño carta/A4 con 4 códigos por hoja, listos para recortar.</p>
-        </div>
-        <button className="btn-primary min-h-14 text-lg" onClick={pdf} disabled={!origin || busy === "pdf"}>
-          {busy === "pdf" ? "Preparando PDF…" : "Descargar PDF para imprimir"}
-        </button>
-      </div>
-
-      <p className="mt-6 text-base text-muted">
-        ¿Quieres más o menos mesas? Cámbialo en <Link href="/panel/restaurante" className="font-bold text-ink underline">Mi restaurante</Link>.
-      </p>
-
-      <ul className="mt-4 grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+      <ul className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
         {tables.map((t) => {
           const key = String(t);
-          const label = t ? `Mesa ${t}` : "General (sin mesa)";
+          const label = t ? `Mesa ${t}` : "General";
           return (
-            <li key={key} className="card flex flex-col items-center gap-3 p-4">
-              <p className="text-xl font-bold">{label}</p>
-              {codes[key] ? (
-                // eslint-disable-next-line @next/next/no-img-element -- data URL generada en el navegador
-                <img src={codes[key]} alt={`Código QR de ${label}`} width={180} height={180} className="size-44" />
-              ) : (
-                <div className="size-44 animate-pulse rounded-lg bg-line" aria-hidden="true" />
-              )}
-              <a href={tableUrl(origin, slug, t)} target="_blank" rel="noopener noreferrer" className="text-base font-bold underline">
-                Probar este código
-              </a>
-              <button className="btn-outline w-full" onClick={() => png(t)} disabled={!origin || busy === key}>
-                {busy === key ? "Preparando…" : "Descargar PNG"}
-              </button>
+            <li key={key}>
+              <Card className="gap-3 py-4">
+                <CardContent className="flex flex-col items-center gap-3 px-4">
+                  <div className="flex w-full items-center justify-between">
+                    <p className="text-sm font-medium">{label}</p>
+                    <Button asChild variant="ghost" size="icon-sm">
+                      <a href={tableUrl(origin, slug, t)} target="_blank" rel="noopener noreferrer" aria-label={`Probar el código de ${label}`}>
+                        <ExternalLink aria-hidden="true" />
+                      </a>
+                    </Button>
+                  </div>
+                  {codes[key] ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- data URL generada en el navegador
+                    <img src={codes[key]} alt={`Código QR de ${label}`} width={160} height={160} className="size-40" />
+                  ) : (
+                    <Skeleton className="size-40" />
+                  )}
+                </CardContent>
+                <CardFooter className="px-4">
+                  <Button variant="outline" size="sm" className="w-full" aria-label={`Descargar PNG de ${label}`} onClick={() => png(t)} disabled={!origin || busy === key}>
+                    <Download aria-hidden="true" />
+                    {busy === key ? "Preparando…" : "PNG"}
+                  </Button>
+                </CardFooter>
+              </Card>
             </li>
           );
         })}

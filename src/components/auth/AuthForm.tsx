@@ -3,7 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { AlertCircle, Loader2, MailCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 function translate(message: string): string {
   if (/invalid login credentials/i.test(message)) return "El correo o la contraseña no coinciden.";
@@ -53,28 +58,30 @@ export function AuthForm({ mode }: { mode: "entrar" | "registro" }) {
 
   if (checkEmail) {
     return (
-      <div className="space-y-4" role="status">
-        <h2 className="text-2xl font-bold">Revisa tu correo</h2>
-        <p className="text-lg">
-          Te enviamos un enlace a <strong>{email}</strong>. Ábrelo para activar tu cuenta y luego vuelve a entrar.
+      <div className="space-y-4 text-center" role="status">
+        <MailCheck className="mx-auto size-8" aria-hidden="true" />
+        <h2 className="text-lg font-semibold">Revisa tu correo</h2>
+        <p className="text-sm text-muted-foreground">
+          Te enviamos un enlace a <strong className="text-foreground">{email}</strong>. Ábrelo para activar tu cuenta y luego vuelve a entrar.
         </p>
-        <Link href="/entrar" className="btn-dark">Ya lo confirmé, quiero entrar</Link>
+        <Button asChild className="w-full">
+          <Link href="/entrar">Ya lo confirmé, quiero entrar</Link>
+        </Button>
       </div>
     );
   }
 
   return (
-    <form onSubmit={submit} className="space-y-5" noValidate>
-      <div>
-        <label htmlFor="email" className="label">Correo electrónico</label>
-        <input id="email" type="email" className="field" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+    <form onSubmit={submit} className="grid gap-4" noValidate>
+      <div className="grid gap-2">
+        <Label htmlFor="email">Correo electrónico</Label>
+        <Input id="email" type="email" placeholder="tu@correo.com" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
       </div>
-      <div>
-        <label htmlFor="password" className="label">Contraseña</label>
-        <input
+      <div className="grid gap-2">
+        <Label htmlFor="password">Contraseña</Label>
+        <Input
           id="password"
           type="password"
-          className="field"
           autoComplete={isSignup ? "new-password" : "current-password"}
           required
           minLength={isSignup ? 8 : undefined}
@@ -82,19 +89,23 @@ export function AuthForm({ mode }: { mode: "entrar" | "registro" }) {
           onChange={(e) => setPassword(e.target.value)}
           aria-describedby={isSignup ? "password-ayuda" : undefined}
         />
-        {isSignup ? <p id="password-ayuda" className="mt-1 text-base text-muted">Mínimo 8 caracteres.</p> : null}
+        {isSignup ? <p id="password-ayuda" className="text-xs text-muted-foreground">Mínimo 8 caracteres.</p> : null}
       </div>
       {error ? (
-        <p role="alert" className="rounded-lg border border-danger bg-red-50 p-4 text-lg text-danger">{error}</p>
+        <Alert variant="destructive">
+          <AlertCircle />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       ) : null}
-      <button type="submit" className="btn-dark w-full" disabled={busy}>
+      <Button type="submit" className="w-full" disabled={busy}>
+        {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
         {busy ? "Un momento…" : isSignup ? "Crear mi cuenta" : "Entrar"}
-      </button>
-      <p className="text-sm text-muted">
+      </Button>
+      <p className="text-center text-sm text-muted-foreground">
         {isSignup ? (
-          <>¿Ya tienes cuenta? <Link href="/entrar" className="font-bold underline">Entra aquí</Link></>
+          <>¿Ya tienes cuenta? <Link href="/entrar" className="font-medium text-foreground underline underline-offset-4">Entra aquí</Link></>
         ) : (
-          <>¿Primera vez? <Link href="/registro" className="font-bold underline">Registra tu restaurante</Link></>
+          <>¿Primera vez? <Link href="/registro" className="font-medium text-foreground underline underline-offset-4">Registra tu restaurante</Link></>
         )}
       </p>
     </form>

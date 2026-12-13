@@ -35,3 +35,30 @@ Decisiones tomadas sin preguntar, con su motivo.
 31. **Diseño final (pedido por el dueño):** estilo sobrio tipo panel (como TLC Transport): grises cálidos, letra Geist, tarjetas con borde fino y sombra suave, panel con menú lateral. Se quitó la página de presentación: `/` es el inicio de sesión con una foto al lado. Con sesión abierta, `/` lleva al panel.
 32. **Tamaños:** panel y login usan letra base de 16 px y botones de 44 px (mínimo AA es 24 px). El menú del cliente conserva 18 px para leer fácil.
 33. **Logo:** la esquina de un código QR en un cuadro oscuro con un punto naranja. Reemplaza al logo de las decisiones 25–26.
+34. **Rediseño con shadcn/ui (tema "neutral"):** todo en blanco, negro y grises; sin color de MenuQR. Componentes en `src/components/ui` (botón, tarjeta, diálogo, alerta, menú desplegable, interruptor, select, cajón `vaul`, avisos `sonner`…). Los mensajes de "guardado" ahora son avisos (toasts) y `window.confirm`/`prompt` se cambiaron por diálogos.
+35. **Logo sin color:** una K hecha con cuadritos de código QR, dibujada con `currentColor`. El favicon es la misma K en blanco sobre un cuadro negro. Reemplaza al de la decisión 33.
+36. **El menú del cliente sigue usando el color del restaurante** solo en los botones de pedir; el resto es blanco y negro.
+37. **shadcn instaló un paquete npm llamado `cn`** y lo importaba en los componentes; se quitó y se usa `cn` de `@/lib/utils`, como corresponde.
+38. **Nombre: Kodo** (antes MenuQR). Solo cambió el nombre visible; el repo, la base de datos, el dominio y la clave `menuqr:cart` del celular siguen igual para no romper nada.
+39. **Foto del login:** mesa y sillas junto a una ventana (Michael Wave, Unsplash), en blanco y negro con un degradado oscuro para leer el texto.
+40. **Sin migas de pan** ("Panel > Pedidos"): el título de cada página ya dice dónde estás.
+41. **Menú lateral de shadcn (`Sidebar`) plegable a solo íconos.** Botón arriba a la izquierda o Ctrl/⌘ + B; se recuerda con la cookie `sidebar_state`. Secciones: Métricas, Pedidos, Menú, Banners, Códigos QR y, en Configuración, Restaurante, Ajustes del menú y Cuenta. `/panel` ahora abre Métricas.
+42. **Métricas** se calculan en el servidor con los pedidos de los últimos 30 días, en hora de Colombia (`America/Bogota`). Gráficas con `recharts` (componente `chart` de shadcn), en grises.
+43. **Migración `20261213000000_banners_ajustes`:** tabla `banners` (el público solo ve los activos) y columnas `description`, `address`, `announcement` y `accepting_orders` en `restaurants` (sumadas al `grant select` de `anon`). `place_order` rechaza pedidos si `accepting_orders` es falso; el menú además esconde los botones de pedir.
+44. **Cuenta:** cambiar contraseña y salir. El correo se muestra pero no se cambia desde aquí (pediría confirmar el correo nuevo).
+45. **Se ajustaron dos archivos de shadcn por el lint de React:** `use-mobile` usa `useSyncExternalStore` y el esqueleto del sidebar usa un ancho fijo en vez de uno al azar.
+46. **Pedidos más fáciles:** pestañas Nuevos / Preparando / Entregados con contador (en vez de 3 columnas); cada tarjeta muestra la mesa en un cuadro grande, la foto de cada plato (`order_items → dishes.image_url`), la cantidad grande, los pasos del pedido y un solo botón para avanzar. Si un pedido lleva 10 min o más sin entregarse, se marca en rojo.
+47. **Pedidos de la misma mesa juntos:** en Nuevos y Preparando, los pedidos de una mesa se ven en una sola tarjeta, separados por "Pedido 1, Pedido 2…" con su hora, y el total de la mesa arriba. El botón avanza todos a la vez. En Entregados no se juntan (pueden ser otros clientes en la misma mesa).
+48. **Tarjeta de pedido compacta:** "Mesa N" como texto (sin cuadro grande); la espera va grande a la derecha ("14 min") y en rojo desde los 10 min; abajo "Pidió 5:31 p. m.". Platos en filas cortas (cantidad en cajita, foto pequeña, nombre). Se quitó la barra de pasos (la pestaña ya dice el estado); total y botón en una sola línea. La espera se actualiza cada 15 s.
+49. **Pantalla de mesero (`/mesero`), sin pantalla de cocina** (se probó una y se quitó a pedido del dueño):
+    - Cuadrícula de mesas: libre / pedido nuevo / preparando, con minutos de espera (rojo desde 10). Se actualiza sola cada 20 s.
+    - Al abrir una mesa: platos con foto, buscador y categorías; a la derecha "Ya pidió" (con "Ya lo entregué") y el pedido nuevo con nota.
+    - Usa la misma `place_order` que el QR (precios, agotados, pausa y límites). Al enviar sale "Enviado a la cocina" y vuelve a las mesas.
+    - **No tiene salida al panel**: sin enlace de vuelta, y el botón "atrás" del navegador solo regresa a las mesas (si hay platos sin enviar, pregunta antes de borrarlos). Se conserva el estado del historial de Next.js para que su router no recargue.
+    - Mismos tamaños que el resto del panel (sin letra agrandada).
+50. **Meseros entran con un enlace con código (`/m/<código>`), sin cuenta:**
+    - El código (32 caracteres al azar) vive en `waiter_links`; solo el dueño lo ve (RLS). Se crea o cambia con `rotate_waiter_code`, y se apaga borrándolo.
+    - La pantalla usa funciones `security definer` que validan el código: `waiter_restaurant`, `waiter_open_orders` y `waiter_mark_delivered` (solo puede marcar entregado, nada más). Los pedidos van por `place_order` como el QR.
+    - Sin sesión no se entra a `/panel`. Código falso → 404. La página no se indexa.
+    - Se gestiona en Panel → Equipo → Meseros (copiar, QR, cambiar, apagar). Se quitó la ruta `/mesero`.
+51. **Todo pasa a llamarse Kodo:** repo de GitHub `Juan-Miguel-alvarado/kodo` (GitHub redirige el nombre viejo), proyecto de Vercel `kodo` y dominio `kodo-colombia.vercel.app` (`kodo.vercel.app` ya era de otra persona). `menuqr-colombia.vercel.app` se deja activo para que los QR ya impresos sigan funcionando. Siguen igual, para no romper nada: los correos demo `@menuqr.app`, la clave `menuqr:cart` del carrito y la carpeta local.

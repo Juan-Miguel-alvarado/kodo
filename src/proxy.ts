@@ -19,7 +19,8 @@ export async function proxy(request: NextRequest) {
     },
   );
   const { data } = await supabase.auth.getClaims();
-  if (!data?.claims && request.nextUrl.pathname.startsWith("/panel")) {
+  const p = request.nextUrl.pathname;
+  if (!data?.claims && (p.startsWith("/panel"))) {
     const url = request.nextUrl.clone();
     url.pathname = "/entrar";
     url.search = "";

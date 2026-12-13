@@ -61,3 +61,4 @@ Decisiones tomadas sin preguntar, con su motivo.
     - La pantalla usa funciones `security definer` que validan el código: `waiter_restaurant`, `waiter_open_orders` y `waiter_mark_delivered` (solo puede marcar entregado, nada más). Los pedidos van por `place_order` como el QR.
     - Sin sesión no se entra a `/panel`. Código falso → 404. La página no se indexa.
     - Se gestiona en Panel → Equipo → Meseros (copiar, QR, cambiar, apagar). Se quitó la ruta `/mesero`.
+51. **Todo pasa a llamarse Kodo:** repo de GitHub `Juan-Miguel-alvarado/kodo` (GitHub redirige el nombre viejo), proyecto de Vercel `kodo` y dominio `kodo-colombia.vercel.app` (`kodo.vercel.app` ya era de otra persona). `menuqr-colombia.vercel.app` se deja activo para que los QR ya impresos sigan funcionando. Siguen igual, para no romper nada: los correos demo `@menuqr.app`, la clave `menuqr:cart` del carrito y la carpeta local.

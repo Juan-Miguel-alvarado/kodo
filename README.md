@@ -23,13 +23,37 @@ Abre el menú en el celular, envía un pedido y míralo llegar en el panel desde
 
 ## Capturas
 
+### Panel del restaurante
+
+**Pedidos de hoy:** los pedidos de una misma mesa salen juntos, con fotos y el tiempo de espera en grande (rojo desde los 10 min).
+
+![Pedidos](docs/panel-pedidos.png)
+
+| Métricas de ventas | Editor del menú |
+| --- | --- |
+| ![Métricas](docs/panel-metricas.png) | ![Menú](docs/panel-menu.png) |
+
+### Meseros
+
+Para clientes sin celular: el mesero abre un enlace secreto en una tablet, elige la mesa, toca los platos y los envía a la cocina. No necesita la contraseña del dueño ni ve el panel.
+
+| Mesas | Tomar pedido |
+| --- | --- |
+| ![Mesas](docs/mesero-mesas.png) | ![Tomar pedido](docs/mesero-mesa.png) |
+
+El dueño crea, cambia o apaga el enlace en **Panel → Meseros**:
+
+![Enlace para meseros](docs/panel-meseros.png)
+
+### Cliente (celular)
+
+| Menú | Pedido |
+| --- | --- |
+| <img src="docs/menu.png" width="300" alt="Menú"> | <img src="docs/pedido.png" width="300" alt="Pedido"> |
+
+### Inicio de sesión
+
 ![Inicio de sesión](docs/inicio.png)
-
-### En el celular (360 px)
-
-| Menú | Pedido | Panel: pedidos | Panel: menú |
-| --- | --- | --- | --- |
-| ![Menú](docs/menu.png) | ![Pedido](docs/pedido.png) | ![Pedidos](docs/panel-pedidos.png) | ![Editor](docs/panel-menu.png) |
 
 Hoja de QR para imprimir (4 por hoja):
 

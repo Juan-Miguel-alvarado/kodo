@@ -1,12 +1,21 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { AlertCircle, Loader2, Minus, Plus } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { formatCOP } from "@/lib/format";
 import { orderTotal, whatsappLink } from "@/lib/whatsapp";
 import type { CartLine, Restaurant } from "@/lib/types";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Drawer, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
+import { Textarea } from "@/components/ui/textarea";
 
 type Props = {
+  open: boolean;
   restaurant: Restaurant;
   cart: CartLine[];
   initialTable: number | null;
@@ -15,22 +24,15 @@ type Props = {
   onSent: (table: number | null, total: number) => void;
 };
 
-export function OrderSheet({ restaurant, cart, initialTable, onClose, onChange, onSent }: Props) {
-  const ref = useRef<HTMLDialogElement>(null);
+export function OrderSheet({ open, restaurant, cart, initialTable, onClose, onChange, onSent }: Props) {
   const [tableText, setTableText] = useState(initialTable ? String(initialTable) : "");
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const dialog = ref.current;
-    dialog?.showModal();
-    return () => dialog?.close();
-  }, []);
-
-  useEffect(() => {
-    if (cart.length === 0) onClose();
-  }, [cart.length, onClose]);
+    if (open && cart.length === 0) onClose();
+  }, [open, cart.length, onClose]);
 
   const total = orderTotal(cart);
   const table = /^\d{1,3}$/.test(tableText) ? Number(tableText) : null;
@@ -64,113 +66,89 @@ export function OrderSheet({ restaurant, cart, initialTable, onClose, onChange, 
   }
 
   return (
-    <dialog
-      ref={ref}
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
-      aria-labelledby="pedido-titulo"
-      className="m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-3xl bg-surface p-0 text-ink backdrop:bg-black/50 sm:m-auto sm:max-w-xl sm:rounded-3xl"
-    >
-      <div className="p-5 sm:p-7">
-        <div className="flex items-center justify-between gap-4">
-          <h2 id="pedido-titulo" className="text-2xl font-bold">
-            Tu pedido
-          </h2>
-          <button className="btn-outline" onClick={onClose}>
-            Cerrar
-          </button>
-        </div>
+    <Drawer open={open} onOpenChange={(o) => !o && onClose()}>
+      <DrawerContent className="menu-cliente mx-auto max-h-[92dvh] max-w-xl">
+        <div className="overflow-y-auto">
+          <DrawerHeader className="text-left">
+            <DrawerTitle className="text-xl">Tu pedido</DrawerTitle>
+            <DrawerDescription>{initialTable ? `Mesa ${initialTable}` : "Revisa y envía a la cocina."}</DrawerDescription>
+          </DrawerHeader>
 
-        <ul className="mt-5 divide-y divide-line">
-          {cart.map((line) => (
-            <li key={line.dishId} className="py-4">
-              <div className="flex items-start justify-between gap-4">
-                <p className="text-lg font-bold">
-                  {line.quantity} × {line.name}
-                </p>
-                <p className="shrink-0 text-lg font-bold">{formatCOP(line.price * line.quantity)}</p>
-              </div>
-              <div className="mt-2 flex gap-2">
-                <button className="btn-outline min-h-12 px-4" onClick={() => onChange(line.dishId, -1)}>
-                  Quitar uno
-                </button>
-                <button className="btn-outline min-h-12 px-4" onClick={() => onChange(line.dishId, 1)}>
-                  Agregar otro
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
+          <div className="px-4">
+            <ul className="divide-y">
+              {cart.map((line) => (
+                <li key={line.dishId} className="flex items-center justify-between gap-3 py-3">
+                  <div className="min-w-0">
+                    <p className="font-medium">{line.name}</p>
+                    <p className="text-sm text-muted-foreground tabular-nums">{formatCOP(line.price * line.quantity)}</p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1 rounded-md border p-1" role="group" aria-label={`Cantidad de ${line.name}`}>
+                    <Button variant="ghost" size="icon-sm" onClick={() => onChange(line.dishId, -1)} aria-label={`Quitar uno de ${line.name}`}>
+                      <Minus aria-hidden="true" />
+                    </Button>
+                    <span className="min-w-6 text-center font-semibold tabular-nums">{line.quantity}</span>
+                    <Button variant="ghost" size="icon-sm" onClick={() => onChange(line.dishId, 1)} aria-label={`Agregar otro ${line.name}`}>
+                      <Plus aria-hidden="true" />
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
 
-        <div className="mt-2 flex items-center justify-between border-t-2 border-ink pt-4 text-xl font-bold">
-          <span>Total</span>
-          <span>{formatCOP(total)}</span>
-        </div>
-
-        <div className="mt-6 space-y-5">
-          {initialTable ? (
-            <p className="text-lg">
-              Mesa: <strong>{initialTable}</strong>
-            </p>
-          ) : (
-            <div>
-              <label htmlFor="mesa" className="label">
-                ¿En qué mesa estás?
-              </label>
-              <input
-                id="mesa"
-                className="field max-w-40"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                value={tableText}
-                onChange={(e) => setTableText(e.target.value.replace(/\D/g, "").slice(0, 3))}
-                placeholder="Ej: 4"
-              />
-              <p className="mt-1 text-base text-muted">El número está en el código QR o en la mesa.</p>
+            <Separator />
+            <div className="flex items-center justify-between py-4 text-lg font-semibold tabular-nums">
+              <span>Total</span>
+              <span>{formatCOP(total)}</span>
             </div>
-          )}
-          <div>
-            <label htmlFor="nota" className="label">
-              ¿Algo que debamos saber? <span className="font-normal text-muted">(opcional)</span>
-            </label>
-            <textarea
-              id="nota"
-              className="field min-h-24"
-              maxLength={300}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="Ej: sin cebolla, bien frío"
-            />
+
+            <div className="grid gap-4">
+              {initialTable ? null : (
+                <div className="grid gap-2">
+                  <Label htmlFor="mesa">¿En qué mesa estás?</Label>
+                  <Input
+                    id="mesa"
+                    className="max-w-32"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    value={tableText}
+                    onChange={(e) => setTableText(e.target.value.replace(/\D/g, "").slice(0, 3))}
+                    placeholder="Ej: 4"
+                    aria-describedby="mesa-ayuda"
+                  />
+                  <p id="mesa-ayuda" className="text-sm text-muted-foreground">El número está en el código QR o en la mesa.</p>
+                </div>
+              )}
+              <div className="grid gap-2">
+                <Label htmlFor="nota">
+                  ¿Algo que debamos saber? <span className="font-normal text-muted-foreground">(opcional)</span>
+                </Label>
+                <Textarea id="nota" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ej: sin cebolla, bien frío" />
+              </div>
+              {error ? (
+                <Alert variant="destructive">
+                  <AlertCircle />
+                  <AlertDescription>{error}</AlertDescription>
+                </Alert>
+              ) : null}
+            </div>
           </div>
-        </div>
 
-        {error ? (
-          <p role="alert" className="mt-5 rounded-xl border-2 border-danger bg-red-50 p-4 text-lg text-danger">
-            {error}
-          </p>
-        ) : null}
-
-        <div className="mt-6 flex flex-col gap-3">
-          <button className="btn-primary min-h-14 text-lg" onClick={send} disabled={sending}>
-            {sending ? "Enviando…" : "Enviar pedido a la cocina"}
-          </button>
-          {restaurant.whatsapp ? (
-            <a
-              className="btn-outline min-h-14 text-lg"
-              href={whatsappLink(restaurant.whatsapp, restaurant.name, table, cart, note.trim())}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Pedir por WhatsApp
-            </a>
-          ) : null}
-          <button className="btn min-h-12 text-ink underline" onClick={onClose}>
-            Seguir viendo el menú
-          </button>
+          <DrawerFooter>
+            <Button size="lg" className="h-12 bg-brand text-base text-white hover:bg-brand/90" onClick={send} disabled={sending}>
+              {sending ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+              {sending ? "Enviando…" : "Enviar pedido a la cocina"}
+            </Button>
+            {restaurant.whatsapp ? (
+              <Button asChild size="lg" variant="outline" className="h-12 text-base">
+                <a href={whatsappLink(restaurant.whatsapp, restaurant.name, table, cart, note.trim())} target="_blank" rel="noopener noreferrer">
+                  Pedir por WhatsApp
+                </a>
+              </Button>
+            ) : null}
+            <Button variant="ghost" onClick={onClose}>Seguir viendo el menú</Button>
+          </DrawerFooter>
         </div>
-      </div>
-    </dialog>
+      </DrawerContent>
+    </Drawer>
   );
 }

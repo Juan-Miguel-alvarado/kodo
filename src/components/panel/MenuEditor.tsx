@@ -18,6 +18,34 @@ import { createClient } from "@/lib/supabase/client";
 import { formatCOP } from "@/lib/format";
 import type { Category, Dish } from "@/lib/types";
 import { DishDialog } from "./DishDialog";
+import { toast } from "sonner";
+import { GripVertical, ImageIcon, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { PageHeader } from "@/components/panel/PanelNav";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 
 type Props = { restaurantId: string; initialCategories: Category[]; initialDishes: Dish[] };
 
@@ -33,7 +61,8 @@ export function MenuEditor({ restaurantId, initialCategories, initialDishes }: P
   const [dishes, setDishes] = useState(initialDishes);
   const [newCategory, setNewCategory] = useState("");
   const [editing, setEditing] = useState<Dish | { category_id: string } | null>(null);
-  const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const [renaming, setRenaming] = useState<{ cat: Category; name: string } | null>(null);
+  const [deleting, setDeleting] = useState<Category | null>(null);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
@@ -41,7 +70,8 @@ export function MenuEditor({ restaurantId, initialCategories, initialDishes }: P
   );
 
   function notify(kind: "ok" | "error", text: string) {
-    setMessage({ kind, text });
+    if (kind === "ok") toast.success(text);
+    else toast.error(text);
   }
 
   async function savePositions(table: "categories" | "dishes", ids: string[]) {
@@ -65,8 +95,9 @@ export function MenuEditor({ restaurantId, initialCategories, initialDishes }: P
     notify("ok", `Categoría “${name}” creada.`);
   }
 
-  async function renameCategory(cat: Category) {
-    const name = window.prompt("Nuevo nombre de la categoría", cat.name)?.trim();
+  async function renameCategory(cat: Category, raw: string) {
+    const name = raw.trim();
+    setRenaming(null);
     if (!name || name === cat.name) return;
     const { error } = await supabase.from("categories").update({ name }).eq("id", cat.id);
     if (error) return notify("error", "No se pudo cambiar el nombre.");
@@ -75,9 +106,7 @@ export function MenuEditor({ restaurantId, initialCategories, initialDishes }: P
   }
 
   async function deleteCategory(cat: Category) {
-    const count = dishes.filter((d) => d.category_id === cat.id).length;
-    const warning = count ? ` También se borrarán sus ${count} platos.` : "";
-    if (!window.confirm(`¿Borrar la categoría “${cat.name}”?${warning}`)) return;
+    setDeleting(null);
     const { error } = await supabase.from("categories").delete().eq("id", cat.id);
     if (error) return notify("error", "No se pudo borrar la categoría.");
     setCategories(categories.filter((c) => c.id !== cat.id));
@@ -115,59 +144,39 @@ export function MenuEditor({ restaurantId, initialCategories, initialDishes }: P
     savePositions("dishes", moved.map((d) => d.id));
   }
 
+  const deletingCount = deleting ? dishes.filter((d) => d.category_id === deleting.id).length : 0;
+
   return (
     <div>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold">Tu menú</h1>
-          <p className="mt-1 text-lg text-muted">
-            Agrega platos, marca lo que se agotó y ordénalos arrastrando el botón “Mover”.
-          </p>
-        </div>
-      </div>
-
-      <div aria-live="polite" className="min-h-0">
-        {message ? (
-          <p
-            className={`mt-4 rounded-xl border-2 p-3 text-base font-bold ${
-              message.kind === "ok" ? "border-ok bg-green-50 text-ok" : "border-danger bg-red-50 text-danger"
-            }`}
-          >
-            {message.text}
-          </p>
-        ) : null}
-      </div>
+      <PageHeader title="Tu menú" description="Agrega platos, marca lo que se agotó y ordénalos arrastrando." />
 
       <DndContext id="categorias" sensors={sensors} collisionDetection={closestCenter} onDragEnd={onCategoryDrag} accessibility={DND_TEXT}>
         <SortableContext items={categories.map((c) => c.id)} strategy={verticalListSortingStrategy}>
-          <div className="mt-8 space-y-8">
+          <div className="space-y-6">
             {categories.map((cat) => {
               const list = dishes.filter((d) => d.category_id === cat.id).sort((a, b) => a.position - b.position);
               return (
-                <SortableCategory key={cat.id} category={cat} onRename={() => renameCategory(cat)} onDelete={() => deleteCategory(cat)}>
+                <SortableCategory
+                  key={cat.id}
+                  category={cat}
+                  count={list.length}
+                  onAdd={() => setEditing({ category_id: cat.id })}
+                  onRename={() => setRenaming({ cat, name: cat.name })}
+                  onDelete={() => setDeleting(cat)}
+                >
                   {list.length === 0 ? (
-                    <p className="px-5 py-4 text-lg text-muted">Todavía no hay platos en esta categoría.</p>
+                    <p className="px-4 py-8 text-center text-sm text-muted-foreground">Todavía no hay platos en esta categoría.</p>
                   ) : (
                     <DndContext id={`platos-${cat.id}`} sensors={sensors} collisionDetection={closestCenter} onDragEnd={(e) => onDishDrag(cat.id, e)} accessibility={DND_TEXT}>
                       <SortableContext items={list.map((d) => d.id)} strategy={verticalListSortingStrategy}>
-                        <ul className="divide-y divide-line">
+                        <ul className="divide-y">
                           {list.map((dish) => (
-                            <SortableDish
-                              key={dish.id}
-                              dish={dish}
-                              onEdit={() => setEditing(dish)}
-                              onToggle={() => toggleAvailable(dish)}
-                            />
+                            <SortableDish key={dish.id} dish={dish} onEdit={() => setEditing(dish)} onToggle={() => toggleAvailable(dish)} />
                           ))}
                         </ul>
                       </SortableContext>
                     </DndContext>
                   )}
-                  <div className="border-t border-line p-4">
-                    <button className="btn-primary w-full sm:w-auto" onClick={() => setEditing({ category_id: cat.id })}>
-                      Agregar plato en {cat.name}
-                    </button>
-                  </div>
                 </SortableCategory>
               );
             })}
@@ -175,20 +184,68 @@ export function MenuEditor({ restaurantId, initialCategories, initialDishes }: P
         </SortableContext>
       </DndContext>
 
-      <form onSubmit={addCategory} className="card mt-8 p-5">
-        <label htmlFor="nueva-categoria" className="label">Nueva categoría</label>
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <input
+      <form onSubmit={addCategory} className="mt-6 flex flex-col gap-2 rounded-xl border border-dashed p-4 sm:flex-row sm:items-end">
+        <div className="grid flex-1 gap-2">
+          <Label htmlFor="nueva-categoria">Nueva categoría</Label>
+          <Input
             id="nueva-categoria"
-            className="field"
             placeholder="Ej: Bebidas, Postres, Almuerzos"
             value={newCategory}
             maxLength={60}
             onChange={(e) => setNewCategory(e.target.value)}
           />
-          <button className="btn-dark shrink-0" type="submit">Crear categoría</button>
         </div>
+        <Button variant="secondary" type="submit">
+          <Plus aria-hidden="true" />
+          Crear categoría
+        </Button>
       </form>
+
+      <Dialog open={!!renaming} onOpenChange={(o) => !o && setRenaming(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (renaming) renameCategory(renaming.cat, renaming.name);
+            }}
+            className="grid gap-4"
+          >
+            <DialogHeader>
+              <DialogTitle>Cambiar nombre</DialogTitle>
+            </DialogHeader>
+            <div className="grid gap-2">
+              <Label htmlFor="renombrar">Nombre de la categoría</Label>
+              <Input
+                id="renombrar"
+                value={renaming?.name ?? ""}
+                maxLength={60}
+                onChange={(e) => setRenaming((r) => (r ? { ...r, name: e.target.value } : r))}
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setRenaming(null)}>Cancelar</Button>
+              <Button type="submit">Guardar</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Borrar “{deleting?.name}”?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deletingCount ? `También se borrarán sus ${deletingCount} platos. ` : ""}Esto no se puede deshacer.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={() => deleting && deleteCategory(deleting)}>
+              Borrar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {editing ? (
         <DishDialog
@@ -216,39 +273,66 @@ export function MenuEditor({ restaurantId, initialCategories, initialDishes }: P
 
 function SortableCategory({
   category,
+  count,
+  onAdd,
   onRename,
   onDelete,
   children,
 }: {
   category: Category;
+  count: number;
+  onAdd: () => void;
   onRename: () => void;
   onDelete: () => void;
   children: React.ReactNode;
 }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: category.id });
   return (
-    <section
+    <Card
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={`card overflow-hidden ${isDragging ? "relative z-10 shadow-xl" : ""}`}
+      className={cn("gap-0 overflow-hidden py-0", isDragging && "relative z-10 shadow-lg")}
       aria-label={`Categoría ${category.name}`}
+      role="region"
     >
-      <div className="flex flex-wrap items-center gap-2 border-b border-line bg-paper p-4">
-        <button
+      <div className="flex items-center gap-2 border-b bg-muted/40 px-3 py-2">
+        <Button
           ref={setActivatorNodeRef}
           {...attributes}
           {...listeners}
-          className="btn-outline min-h-12 cursor-grab touch-none px-3 active:cursor-grabbing"
+          variant="ghost"
+          size="icon-sm"
+          className="cursor-grab touch-none text-muted-foreground active:cursor-grabbing"
           aria-label={`Mover la categoría ${category.name}`}
         >
-          Mover
-        </button>
-        <h2 className="mr-auto text-2xl font-bold">{category.name}</h2>
-        <button className="btn-outline min-h-12 px-3" onClick={onRename}>Cambiar nombre</button>
-        <button className="btn-danger min-h-12 px-3" onClick={onDelete}>Borrar</button>
+          <GripVertical aria-hidden="true" />
+        </Button>
+        <h2 className="mr-auto font-medium">
+          {category.name} <span className="ml-1 text-sm font-normal text-muted-foreground tabular-nums">{count}</span>
+        </h2>
+        <Button variant="outline" size="sm" onClick={onAdd}>
+          <Plus aria-hidden="true" />
+          Plato
+        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon-sm" aria-label={`Opciones de ${category.name}`}>
+              <MoreHorizontal aria-hidden="true" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={onRename}>
+              <Pencil /> Cambiar nombre
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onSelect={onDelete}>
+              <Trash2 /> Borrar categoría
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
       {children}
-    </section>
+    </Card>
   );
 }
 
@@ -258,35 +342,40 @@ function SortableDish({ dish, onEdit, onToggle }: { dish: Dish; onEdit: () => vo
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={`flex flex-wrap items-center gap-3 bg-surface p-4 ${isDragging ? "relative z-10 shadow-xl" : ""}`}
+      className={cn("flex items-center gap-3 bg-card px-3 py-3", isDragging && "relative z-10 shadow-lg")}
     >
-      <button
+      <Button
         ref={setActivatorNodeRef}
         {...attributes}
         {...listeners}
-        className="btn-outline min-h-12 cursor-grab touch-none px-3 active:cursor-grabbing"
+        variant="ghost"
+        size="icon-sm"
+        className="cursor-grab touch-none text-muted-foreground active:cursor-grabbing"
         aria-label={`Mover ${dish.name}`}
       >
-        Mover
-      </button>
+        <GripVertical aria-hidden="true" />
+      </Button>
       {dish.image_url ? (
-        <Image src={dish.image_url} alt="" width={56} height={56} className="size-14 shrink-0 rounded-xl object-cover" />
+        <Image src={dish.image_url} alt="" width={44} height={44} className={cn("size-11 shrink-0 rounded-md object-cover", !dish.available && "grayscale")} />
       ) : (
-        <span className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-line text-xs font-bold text-muted">Sin foto</span>
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-md border border-dashed text-muted-foreground">
+          <ImageIcon className="size-4" aria-hidden="true" />
+        </span>
       )}
-      <div className="min-w-0 flex-1 basis-40">
-        <p className="text-lg font-bold leading-snug">{dish.name}</p>
-        <p className="text-base">
+      <button onClick={onEdit} className="min-w-0 flex-1 rounded-md text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+        <p className="truncate text-sm font-medium">{dish.name}</p>
+        <p className="text-sm text-muted-foreground tabular-nums">
           {formatCOP(dish.price)}
-          {!dish.available ? <span className="ml-2 rounded-md bg-ink px-2 py-0.5 text-sm font-bold text-white">Agotado</span> : null}
+          {!dish.available ? <Badge variant="outline" className="ml-2">Agotado</Badge> : null}
         </p>
-      </div>
-      <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-        <button className={`${dish.available ? "btn-outline" : "btn-dark"} px-3`} onClick={onToggle}>
-          {dish.available ? "Marcar agotado" : "Marcar disponible"}
-        </button>
-        <button className="btn-outline px-3" onClick={onEdit}>Editar</button>
-      </div>
+      </button>
+      <label className="flex items-center gap-2 text-xs text-muted-foreground">
+        <span className="hidden sm:inline">Disponible</span>
+        <Switch checked={dish.available} onCheckedChange={onToggle} aria-label={`${dish.name} disponible`} />
+      </label>
+      <Button variant="ghost" size="icon-sm" onClick={onEdit} aria-label={`Editar ${dish.name}`}>
+        <Pencil aria-hidden="true" />
+      </Button>
     </li>
   );
 }

@@ -1,110 +1,98 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
 
+/* Tema shadcn "neutral": solo blanco, negro y grises. Sin color de marca. */
 :root {
-  /* Grises cálidos y sobrios, como TLC Transport */
-  --paper: #fcfcfa;
-  --surface: #ffffff;
-  --sidebar: #f7f6f3;
-  --ink: #1c1b19;
-  --noche: #1c1b19;
-  --crema: #fafaf8;
-  --mango: #ea580c;
-  --accent: #ea580c;
-  --accent-soft: #fff7ed;
-  --accent-deep: #c2410c;
-  --accent-dark: #9a3412;
-  --muted: #625e58;
-  --line: #e8e6e1;
-  --edge: #8b867f;
-  --brand: #b4361c;
-  --ok: #047857;
-  --warn: #b45309;
-  --danger: #b91c1c;
+  --radius: 0.625rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.48 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.88 0 0);
+  --ring: oklch(0.708 0 0);
+  --sidebar: oklch(0.985 0 0);
+
+  /* Color del restaurante: solo en el menú del cliente. */
+  --brand: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.95 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.205 0 0);
+  --chart-2: oklch(0.55 0 0);
+  --chart-3: oklch(0.75 0 0);
 }
 
 @theme inline {
-  --color-paper: var(--paper);
-  --color-sidebar: var(--sidebar);
-  --color-noche: var(--noche);
-  --color-crema: var(--crema);
-  --color-mango: var(--mango);
-  --color-accent: var(--accent);
-  --color-accent-soft: var(--accent-soft);
-  --color-accent-deep: var(--accent-deep);
-  --color-accent-dark: var(--accent-dark);
-  --color-surface: var(--surface);
-  --color-ink: var(--ink);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
-  --color-line: var(--line);
-  --color-edge: var(--edge);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
   --color-brand: var(--brand);
-  --color-ok: var(--ok);
-  --color-warn: var(--warn);
-  --color-danger: var(--danger);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
   --font-sans: var(--font-main);
   --font-mono: var(--font-mono-dm);
-  --animate-marquee: marquee var(--duration) infinite linear;
-  --animate-marquee-vertical: marquee-vertical var(--duration) linear infinite;
-  --animate-shimmer-slide: shimmer-slide var(--speed) ease-in-out infinite alternate;
-  --animate-spin-around: spin-around calc(var(--speed) * 2) infinite linear;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
 }
 
-@keyframes marquee {
-  from { transform: translateX(0); }
-  to { transform: translateX(calc(-100% - var(--gap))); }
-}
-@keyframes marquee-vertical {
-  from { transform: translateY(0); }
-  to { transform: translateY(calc(-100% - var(--gap))); }
-}
-@keyframes shimmer-slide {
-  to { transform: translate(calc(100cqw - 100%), 0); }
-}
-@keyframes spin-around {
-  0% { transform: translateZ(0) rotate(0); }
-  15%, 35% { transform: translateZ(0) rotate(90deg); }
-  65%, 85% { transform: translateZ(0) rotate(270deg); }
-  100% { transform: translateZ(0) rotate(360deg); }
-}
-@keyframes reveal {
-  from { opacity: 0; transform: translateY(10px); filter: blur(6px); }
-}
-
-html {
-  font-size: 100%; /* 16px: panel y portada, más compactos */
-  -webkit-text-size-adjust: 100%;
-}
-
-/* El menú del cliente conserva letra de 18px para leer sin gafas. */
-html:has(.menu-cliente) {
-  font-size: 112.5%;
-}
-
-body {
-  background: var(--paper);
-  color: var(--ink);
-  font-family: var(--font-main), system-ui, sans-serif;
-  line-height: 1.5;
-}
-
-:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
-  border-radius: 6px;
-}
-/* Sobre fondos oscuros el anillo de foco es claro. */
-.on-dark :focus-visible {
-  outline-color: var(--crema);
-}
-
-/* Entrada suave solo con CSS: sin JavaScript el contenido se ve igual. */
-
-@media (prefers-reduced-motion: no-preference) {
-  .reveal {
-    animation: reveal 0.6s ease-out both;
-    animation-delay: var(--d, 0s);
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  /* El menú del cliente usa letra de 18px para leer sin gafas. */
+  html:has(.menu-cliente) {
+    font-size: 112.5%;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-family: var(--font-main), system-ui, sans-serif;
   }
 }
 
@@ -117,39 +105,3 @@ body {
   }
 }
 
-/* Sombra de tarjeta en capas (como TLC) */
-@utility shadow-card {
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.03), 0 2px 4px rgb(0 0 0 / 0.03), 0 4px 8px rgb(0 0 0 / 0.02);
-}
-@utility shadow-card-hover {
-  box-shadow: 0 2px 4px rgb(0 0 0 / 0.04), 0 4px 8px rgb(0 0 0 / 0.04), 0 8px 16px rgb(0 0 0 / 0.03);
-}
-
-/* Botones grandes y claros en toda la app */
-@utility btn {
-  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2 text-center text-[15px] leading-snug font-medium whitespace-normal transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-60 [&_svg]:size-4 [&_svg]:shrink-0;
-}
-@utility btn-primary {
-  @apply btn bg-brand text-white shadow-sm hover:brightness-95 active:brightness-90;
-}
-@utility btn-dark {
-  @apply btn bg-gradient-to-b from-ink to-ink/90 text-white shadow-sm hover:from-ink/95 hover:to-ink/85;
-}
-@utility btn-outline {
-  @apply btn border border-edge bg-surface text-ink shadow-sm hover:bg-sidebar;
-}
-@utility btn-danger {
-  @apply btn border border-danger bg-surface text-danger shadow-sm hover:bg-red-50;
-}
-@utility field {
-  @apply block min-h-11 w-full rounded-lg border border-edge bg-surface px-3 py-2 text-base text-ink shadow-sm placeholder:text-muted focus:border-ink focus:outline-none;
-}
-@utility label {
-  @apply mb-1.5 block text-sm font-medium;
-}
-@utility card {
-  @apply rounded-xl border border-line bg-surface shadow-card;
-}
-@utility btn-mango {
-  @apply btn-dark;
-}

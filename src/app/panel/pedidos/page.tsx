@@ -14,7 +14,7 @@ export default async function Page() {
   const since = sinceYesterday();
   const { data } = await supabase
     .from("orders")
-    .select("*, order_items(id, name, unit_price, quantity)")
+    .select("*, order_items(id, name, unit_price, quantity, dishes(image_url))")
     .eq("restaurant_id", restaurant.id)
     .gte("created_at", since)
     .order("created_at", { ascending: false })

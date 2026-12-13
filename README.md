@@ -1,6 +1,6 @@
-<p align="center"><img src="docs/brand/logo-mark.svg" width="96" alt="Logo de MenuQR"></p>
+<p align="center"><img src="docs/brand/logo-mark.svg" width="96" alt="Logo de Kodo"></p>
 
-# MenuQR
+# Kodo
 
 Menú digital con código QR para restaurantes pequeños en Colombia.
 

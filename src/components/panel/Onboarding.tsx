@@ -2,8 +2,15 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { AlertCircle, Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { slugDraft, slugify } from "@/lib/format";
+import { LogoMark } from "@/components/brand/Logo";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 export function Onboarding({ email }: { email: string }) {
   const router = useRouter();
@@ -42,39 +49,53 @@ export function Onboarding({ email }: { email: string }) {
   }
 
   return (
-    <form onSubmit={submit} className="space-y-6" noValidate>
-      <div>
-        <p className="text-base text-muted">{email}</p>
-        <h1 className="mt-1 text-3xl font-bold">Cuéntanos de tu restaurante</h1>
-        <p className="mt-2 text-lg text-muted">Luego agregas tus platos e imprimes los códigos QR.</p>
-      </div>
-      <div>
-        <label htmlFor="nombre" className="label">Nombre del restaurante</label>
-        <input id="nombre" className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ej: Donde Mari" maxLength={80} />
-      </div>
-      <div>
-        <label htmlFor="slug" className="label">Dirección de tu menú</label>
-        <div className="flex items-center gap-2">
-          <span className="shrink-0 text-base text-muted">menuqr…/r/</span>
-          <input
-            id="slug"
-            className="field"
-            value={finalSlug}
-            onChange={(e) => {
-              setSlugTouched(true);
-              setSlug(slugDraft(e.target.value));
-            }}
-            aria-describedby="slug-ayuda"
-          />
-        </div>
-        <p id="slug-ayuda" className="mt-1 text-base text-muted">Solo letras, números y guiones. Se llena solo con el nombre.</p>
-      </div>
-      <div>
-        <label htmlFor="mesas" className="label">¿Cuántas mesas tienes?</label>
-        <input id="mesas" className="field max-w-32" inputMode="numeric" value={tables} onChange={(e) => setTables(e.target.value.replace(/\D/g, "").slice(0, 3))} />
-      </div>
-      {error ? <p role="alert" className="rounded-xl border-2 border-danger bg-red-50 p-4 text-lg text-danger">{error}</p> : null}
-      <button className="btn-dark min-h-14 w-full text-lg" disabled={busy}>{busy ? "Creando…" : "Crear mi restaurante"}</button>
+    <form onSubmit={submit} noValidate>
+      <Card>
+        <CardHeader>
+          <LogoMark className="mb-2 size-7" />
+          <CardTitle className="text-xl">Cuéntanos de tu restaurante</CardTitle>
+          <CardDescription>{email} · Luego agregas tus platos e imprimes los códigos QR.</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-5">
+          <div className="grid gap-2">
+            <Label htmlFor="nombre">Nombre del restaurante</Label>
+            <Input id="nombre" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ej: Donde Mari" maxLength={80} />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="slug">Dirección de tu menú</Label>
+            <div className="flex items-center rounded-md border border-input shadow-xs focus-within:ring-[3px] focus-within:ring-ring/50">
+              <span className="pl-3 text-sm text-muted-foreground">/r/</span>
+              <Input
+                id="slug"
+                className="border-0 pl-1 shadow-none focus-visible:ring-0"
+                value={finalSlug}
+                onChange={(e) => {
+                  setSlugTouched(true);
+                  setSlug(slugDraft(e.target.value));
+                }}
+                aria-describedby="slug-ayuda"
+              />
+            </div>
+            <p id="slug-ayuda" className="text-xs text-muted-foreground">Solo letras, números y guiones. Se llena solo con el nombre.</p>
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="mesas">¿Cuántas mesas tienes?</Label>
+            <Input id="mesas" className="max-w-28" inputMode="numeric" value={tables} onChange={(e) => setTables(e.target.value.replace(/\D/g, "").slice(0, 3))} />
+          </div>
+          {error ? (
+            <Alert variant="destructive">
+              <AlertCircle />
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          ) : null}
+        </CardContent>
+        <CardFooter>
+          <Button className="w-full" disabled={busy}>
+            {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+            {busy ? "Creando…" : "Crear mi restaurante"}
+          </Button>
+        </CardFooter>
+      </Card>
     </form>
   );
 }

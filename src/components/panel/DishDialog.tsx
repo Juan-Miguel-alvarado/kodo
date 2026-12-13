@@ -1,11 +1,31 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { AlertCircle, ImageIcon, Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { formatCOP, parseCOP } from "@/lib/format";
 import { uploadImage } from "@/lib/image";
 import type { Category, Dish } from "@/lib/types";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 
 type Props = {
   restaurantId: string;
@@ -19,7 +39,6 @@ type Props = {
 };
 
 export function DishDialog({ restaurantId, categories, dish, defaultCategoryId, nextPosition, onClose, onSaved, onDeleted }: Props) {
-  const ref = useRef<HTMLDialogElement>(null);
   const [name, setName] = useState(dish?.name ?? "");
   const [description, setDescription] = useState(dish?.description ?? "");
   const [price, setPrice] = useState(dish ? formatCOP(dish.price).slice(1) : "");
@@ -28,12 +47,6 @@ export function DishDialog({ restaurantId, categories, dish, defaultCategoryId, 
   const [imageUrl, setImageUrl] = useState<string | null>(dish?.image_url ?? null);
   const [busy, setBusy] = useState<false | "foto" | "guardar" | "borrar">(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const d = ref.current;
-    d?.showModal();
-    return () => d?.close();
-  }, []);
 
   async function onPhoto(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -75,7 +88,7 @@ export function DishDialog({ restaurantId, categories, dish, defaultCategoryId, 
   }
 
   async function remove() {
-    if (!dish || !window.confirm(`¿Borrar “${dish.name}” del menú? Esto no se puede deshacer.`)) return;
+    if (!dish) return;
     setBusy("borrar");
     const { error: dbError } = await createClient().from("dishes").delete().eq("id", dish.id);
     setBusy(false);
@@ -84,105 +97,133 @@ export function DishDialog({ restaurantId, categories, dish, defaultCategoryId, 
   }
 
   return (
-    <dialog
-      ref={ref}
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
-      aria-labelledby="plato-titulo"
-      className="m-0 mt-auto max-h-[94dvh] w-full max-w-none overflow-y-auto rounded-t-3xl bg-surface p-0 text-ink backdrop:bg-black/50 sm:m-auto sm:max-w-xl sm:rounded-3xl"
-    >
-      <form onSubmit={save} className="space-y-5 p-5 sm:p-7" noValidate>
-        <div className="flex items-center justify-between gap-4">
-          <h2 id="plato-titulo" className="text-2xl font-bold">{dish ? "Editar plato" : "Nuevo plato"}</h2>
-          <button type="button" className="btn-outline" onClick={onClose}>Cerrar</button>
-        </div>
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[94dvh] overflow-y-auto sm:max-w-lg">
+        <form onSubmit={save} className="grid gap-5" noValidate>
+          <DialogHeader>
+            <DialogTitle>{dish ? "Editar plato" : "Nuevo plato"}</DialogTitle>
+            <DialogDescription>Así lo verán tus clientes en el menú.</DialogDescription>
+          </DialogHeader>
 
-        <div>
-          <label htmlFor="plato-nombre" className="label">Nombre</label>
-          <input id="plato-nombre" className="field" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="Ej: Bandeja paisa" />
-        </div>
-
-        <div>
-          <label htmlFor="plato-precio" className="label">Precio en pesos</label>
-          <div className="flex items-center gap-2">
-            <span className="text-xl font-bold" aria-hidden="true">$</span>
-            <input
-              id="plato-precio"
-              className="field max-w-48"
-              inputMode="numeric"
-              value={price}
-              onChange={(e) => {
-                const n = parseCOP(e.target.value);
-                setPrice(n === null ? "" : formatCOP(n).slice(1));
-              }}
-              placeholder="12.000"
-            />
-          </div>
-        </div>
-
-        <div>
-          <label htmlFor="plato-descripcion" className="label">
-            Descripción <span className="font-normal text-muted">(opcional)</span>
-          </label>
-          <textarea
-            id="plato-descripcion"
-            className="field min-h-24"
-            maxLength={300}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="¿Qué trae? Ej: con arroz, patacón y ensalada"
-          />
-        </div>
-
-        <div>
-          <label htmlFor="plato-categoria" className="label">Categoría</label>
-          <select id="plato-categoria" className="field" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>{c.name}</option>
-            ))}
-          </select>
-        </div>
-
-        <fieldset>
-          <legend className="label">Foto <span className="font-normal text-muted">(opcional)</span></legend>
-          <div className="flex flex-wrap items-center gap-4">
-            {imageUrl ? (
-              <Image src={imageUrl} alt="Foto actual del plato" width={96} height={96} className="size-24 rounded-xl object-cover" />
-            ) : (
-              <span className="flex size-24 items-center justify-center rounded-xl bg-line text-sm font-bold text-muted">Sin foto</span>
-            )}
-            <div className="flex flex-col gap-2">
-              <label className="btn-outline cursor-pointer">
-                {busy === "foto" ? "Subiendo…" : imageUrl ? "Cambiar foto" : "Subir foto"}
-                <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={onPhoto} disabled={!!busy} />
-              </label>
-              {imageUrl ? (
-                <button type="button" className="btn min-h-12 underline" onClick={() => setImageUrl(null)}>Quitar foto</button>
-              ) : null}
+          <div className="grid gap-5 sm:grid-cols-[1fr_9rem]">
+            <div className="grid gap-2">
+              <Label htmlFor="plato-nombre">Nombre</Label>
+              <Input id="plato-nombre" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="Ej: Bandeja paisa" />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="plato-precio">Precio</Label>
+              <div className="flex items-center rounded-md border border-input shadow-xs focus-within:ring-[3px] focus-within:ring-ring/50">
+                <span className="pl-3 text-sm text-muted-foreground" aria-hidden="true">$</span>
+                <Input
+                  id="plato-precio"
+                  className="border-0 pl-1 shadow-none tabular-nums focus-visible:ring-0"
+                  inputMode="numeric"
+                  value={price}
+                  onChange={(e) => {
+                    const n = parseCOP(e.target.value);
+                    setPrice(n === null ? "" : formatCOP(n).slice(1));
+                  }}
+                  placeholder="12.000"
+                />
+              </div>
             </div>
           </div>
-        </fieldset>
 
-        <label className="flex min-h-12 cursor-pointer items-center gap-3 text-lg font-bold">
-          <input type="checkbox" className="size-6 accent-[var(--brand)]" checked={available} onChange={(e) => setAvailable(e.target.checked)} />
-          Disponible hoy
-        </label>
+          <div className="grid gap-2">
+            <Label htmlFor="plato-descripcion">
+              Descripción <span className="font-normal text-muted-foreground">(opcional)</span>
+            </Label>
+            <Textarea
+              id="plato-descripcion"
+              maxLength={300}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="¿Qué trae? Ej: con arroz, patacón y ensalada"
+            />
+          </div>
 
-        {error ? <p role="alert" className="rounded-xl border-2 border-danger bg-red-50 p-4 text-lg text-danger">{error}</p> : null}
+          <div className="grid gap-2">
+            <Label htmlFor="plato-categoria">Categoría</Label>
+            <Select value={categoryId} onValueChange={setCategoryId}>
+              <SelectTrigger id="plato-categoria" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {categories.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
-        <div className="flex flex-col gap-3 pt-2 sm:flex-row-reverse sm:justify-between">
-          <button type="submit" className="btn-primary min-h-14 text-lg" disabled={!!busy}>
-            {busy === "guardar" ? "Guardando…" : dish ? "Guardar cambios" : "Agregar plato"}
-          </button>
-          {dish ? (
-            <button type="button" className="btn-danger" onClick={remove} disabled={!!busy}>
-              {busy === "borrar" ? "Borrando…" : "Borrar plato"}
-            </button>
+          <fieldset className="grid gap-2">
+            <legend className="mb-2 text-sm font-medium">Foto <span className="font-normal text-muted-foreground">(opcional)</span></legend>
+            <div className="flex flex-wrap items-center gap-3">
+              {imageUrl ? (
+                <Image src={imageUrl} alt="Foto actual del plato" width={64} height={64} className="size-16 rounded-md object-cover" />
+              ) : (
+                <span className="flex size-16 items-center justify-center rounded-md border border-dashed text-muted-foreground">
+                  <ImageIcon className="size-5" aria-hidden="true" />
+                  <span className="sr-only">Sin foto</span>
+                </span>
+              )}
+              <Button asChild variant="outline" size="sm">
+                <label className="cursor-pointer">
+                  {busy === "foto" ? "Subiendo…" : imageUrl ? "Cambiar foto" : "Subir foto"}
+                  <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={onPhoto} disabled={!!busy} />
+                </label>
+              </Button>
+              {imageUrl ? (
+                <Button type="button" variant="ghost" size="sm" onClick={() => setImageUrl(null)}>Quitar foto</Button>
+              ) : null}
+            </div>
+          </fieldset>
+
+          <div className="flex items-center justify-between rounded-lg border p-3">
+            <Label htmlFor="plato-disponible" className="grid gap-0.5">
+              Disponible hoy
+              <span className="text-xs font-normal text-muted-foreground">Si lo apagas, sale como “Agotado”.</span>
+            </Label>
+            <Switch id="plato-disponible" checked={available} onCheckedChange={setAvailable} />
+          </div>
+
+          {error ? (
+            <Alert variant="destructive">
+              <AlertCircle />
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
           ) : null}
-        </div>
-      </form>
-    </dialog>
+
+          <DialogFooter className="gap-2 sm:justify-between">
+            {dish ? (
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button type="button" variant="ghost" className="text-destructive hover:text-destructive" disabled={!!busy}>
+                    {busy === "borrar" ? "Borrando…" : "Borrar plato"}
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>¿Borrar “{dish.name}”?</AlertDialogTitle>
+                    <AlertDialogDescription>Esto no se puede deshacer.</AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                    <AlertDialogAction variant="destructive" onClick={remove}>Borrar</AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            ) : <span />}
+            <div className="flex flex-col-reverse gap-2 sm:flex-row">
+              <Button type="button" variant="outline" onClick={onClose}>Cancelar</Button>
+              <Button type="submit" disabled={!!busy}>
+                {busy === "guardar" ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+                {busy === "guardar" ? "Guardando…" : dish ? "Guardar cambios" : "Agregar plato"}
+              </Button>
+            </div>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
